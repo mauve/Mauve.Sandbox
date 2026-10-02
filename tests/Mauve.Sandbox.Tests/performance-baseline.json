@@ -1,0 +1,14 @@
+{
+  "recordedOn": {
+    "date": "2026-10-02",
+    "kernel": "6.6.87.2-microsoft-standard-WSL2",
+    "architecture": "X64",
+    "runtime": ".NET 10",
+    "note": "Allocation baselines are deterministic per architecture. Latency is a rootless-lane median of 25 sequential /bin/true starts after 3 warm-up starts; its 2x tolerance absorbs host scheduling noise but rejects a doubled start path."
+  },
+  "metrics": {
+    "specSerializationBytesPerCall": { "baseline": 15136, "tolerance": 1.10 },
+    "ebpfGenerationBytesPerPolicySet": { "baseline": 8128, "tolerance": 1.10 },
+    "rootlessStartToExitMicrosecondsMedian": { "baseline": 15000, "tolerance": 2.0 }
+  }
+}
