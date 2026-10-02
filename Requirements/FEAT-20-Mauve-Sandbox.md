@@ -1,0 +1,386 @@
+# FEAT-20: Mauve.Sandbox reusable process sandbox
+
+## Status
+
+The `Mauve.Sandbox` library and the `mauve-sandbox-launcher` native launcher are
+**PARTIAL**. Launcher verification, the versioned control protocol, builder
+validation, descriptor/stdio exposure, libseccomp policy compilation and export,
+suspended start, lifecycle hooks, join mode, the diagnostic catalogue, Landlock
+policy validation and encoding, library-managed cgroup validation and usage
+parsing, and eBPF device/egress program generation (checked by a test
+interpreter) are **IMPLEMENTED** and covered by portable tests. A rootless
+create-and-run lane, including Landlock filesystem enforcement, is covered by
+opt-in tests (`MAUVE_SANDBOX_ROOTLESS_TESTS=1`) that need unprivileged user
+namespaces. Managed cgroup creation, limits, usage, kill and drain, and kernel
+enforcement of the eBPF device and egress programs are covered by opt-in
+privileged tests (`MAUVE_SANDBOX_PRIVILEGED_TESTS=1` as root). These are
+**PROTECTED/ENVIRONMENT-GATED** and are evidence only where that lane ran.
+Root-mode Fleet workload creation on the appliance and the QEMU seccomp lane are
+**PROTECTED/ENVIRONMENT-GATED**. Landlock TCP-port and scope rules need Landlock
+ABI 4 and 6 and fail closed on older kernels. The relink-kit release asset and
+seccomp user-notification supervision helpers are **PLANNED**.
+
+## Capability
+
+A Fleet-independent .NET library builds an immutable, validated sandbox
+specification and runs a process in a set of Linux namespaces through a pinned,
+SHA-256-verified native launcher. Callers choose privilege (root, rootless, or
+automatic), namespaces, network mode, identity mappings, capabilities, resource
+limits, environment, mounts, a caller-owned or library-managed cgroup with
+resource accounting, Landlock filesystem and TCP-port rules, cgroup eBPF device
+and egress policies, a per-descriptor
+exposure policy for any child file descriptor (including stdin, stdout, and
+stderr), a declarative seccomp policy, the lifetime model, and lifecycle hooks.
+Mauve.Fleet supplies its policy values through `FleetSandboxProfile`.
+
+## Context
+
+The workload launcher was Fleet-specific: it hard-coded the network namespace
+path, identity, mounts, and a raw-BPF seccomp allowlist without an architecture
+check, and shared its control output with workload stdout. `Mauve.Sandbox`
+separates mechanism (this feature) from policy (FEAT-09 Fleet profile) so the
+sandbox can be reused and extracted later. It depends only on the BCL and
+`Microsoft.Extensions.Logging.Abstractions`, never on a `Mauve.Fleet*` project
+([ADR-0018](../docs/architecture/ADR-0018-reusable-sandbox-and-libseccomp.md)).
+Managed cgroups, Landlock, and the hand-assembled cgroup eBPF programs follow
+[ADR-0019](../docs/architecture/ADR-0019-sandbox-cgroups-landlock-and-ebpf.md).
+
+## Requirements
+
+### FEAT-20-001 - Verified launcher execution
+
+`SandboxLauncher` MUST open the launcher once, verify its SHA-256 digest against
+the caller-supplied pin and that it is a native 64-bit ELF executable, and spawn
+exactly the verified file through the open descriptor. The launcher process MUST
+be reaped through its pidfd.
+
+**Acceptance:** a mismatched digest or a non-native ELF fails with
+`MS-SANDBOX-0003` before any process is spawned.
+
+**Security:** a replaced or tampered launcher is never executed (no
+time-of-check/time-of-use window between verification and exec).
+
+### FEAT-20-002 - Versioned bounded control protocol
+
+The launcher argv MUST carry only `--control-fd N`. The spec and control
+messages MUST travel over a `SOCK_SEQPACKET` socket as length-prefixed,
+versioned, bounded records. Only `Ready` and seccomp-notify messages may carry
+a descriptor. Launcher failures MUST report stage, errno, category, and bounded
+detail without writing to workload stdio.
+
+**Acceptance:** protocol tests pin record layout and framing, reject oversized
+specs before spawn, and decode failures; protocol violations surface as
+`MS-SANDBOX-0006`, launcher failures as `MS-SANDBOX-0001`.
+
+**Security:** no secret appears in `/proc/<pid>/cmdline`, and malformed or
+oversized input is rejected before any namespace or privilege change.
+
+### FEAT-20-003 - Fail-closed specification validation
+
+`SandboxBuilder.Build()` and the launcher MUST validate the whole spec before
+any privileged action: a seccomp policy is mandatory, paths are absolute and
+normalised, and counts and sizes are bounded.
+
+**Acceptance:** builder tests reject a missing seccomp policy and non-normalised
+paths with `MS-SANDBOX-0002`.
+
+**Security:** an incomplete or ambiguous spec never reaches the launcher's
+privileged stages.
+
+### FEAT-20-004 - Privilege, namespaces, and identity mapping
+
+The builder MUST support root, rootless, and automatic privilege. User, mount,
+and PID namespaces are mandatory; network, IPC, UTS, cgroup, and time namespaces
+are configurable. Rootless mode MUST accept only a single self identity map and
+MUST reject joining a network namespace. Unsupported kernel features MUST fail
+with `MS-SANDBOX-0004`.
+
+**Acceptance:** builder tests cover privilege matching, mandatory namespaces,
+network-mode derivation, and rootless restrictions; the opt-in rootless lane
+runs a workload with piped output.
+
+**Security:** a requested isolation control that cannot be applied fails closed
+instead of being skipped.
+
+### FEAT-20-005 - Root filesystem, mounts, and exec reachability
+
+Create mode MUST require an absolute root filesystem. Mounts MUST NOT target
+`/`. A policy whose default action does not allow `execve` MUST contain an
+unconditional `execve` allow rule.
+
+**Acceptance:** builder tests reject the missing rootfs, root mount targets, and
+a policy that would block the final exec.
+
+**Security:** mount layout is explicit and cannot replace the sandbox root.
+
+### FEAT-20-006 - Descriptor and stdio exposure policy
+
+Every child descriptor, including 0, 1, and 2, MUST be explicitly set to Close,
+Null/Zero/Full, Pipe, Inherit (a caller handle), File, or Forward. Unset standard
+descriptors default to `/dev/null`. The launcher MUST reject directories,
+`O_PATH`, access-mode mismatches, TTYs, procfs/nsfs, and device nodes other than
+null/zero/full/random/urandom (`MS-SANDBOX-0005`), unless the descriptor is
+explicitly marked unsafe, which is logged as `MS-SANDBOX-0009`. Every other
+descriptor is closed with `close_range` before exec. Root identity inside the
+sandbox requires explicit consent and a mapping.
+
+**Acceptance:** builder and protocol tests cover defaults, access/direction
+validation, and descriptor indexing.
+
+**Security:** the sandbox never inherits the console, control socket, or an
+unintended host descriptor.
+
+### FEAT-20-007 - Declarative seccomp via libseccomp
+
+Seccomp policies MUST be declarative (default action, per-syscall action, at
+most six argument predicates, optional rules) and compiled by libseccomp 2.6.0
+inside the launcher for the native architecture only, with
+`SCMP_FLTATR_ACT_BADARCH=KILL_PROCESS` and NO_NEW_PRIVS. An unknown mandatory
+syscall MUST fail closed. `ExportSeccompAsync` MUST render PFC or BPF without
+privileges or spawning a sandbox.
+
+**Acceptance:** launcher tests export PFC/BPF for the native architecture, fail
+closed on unknown names, and apply ERRNO rules to a workload in the rootless
+lane.
+
+**Security:** compat (ia32/x32/arm32) syscalls are killed, so an allowed native
+number cannot be reused through another ABI.
+
+### FEAT-20-008 - Lifetime, suspended start, and hooks
+
+The library MUST support Detached and Supervised lifetimes, suspended creation
+with `ResumeAsync`, and the AfterNamespaces, BeforeExec, AfterExec, AfterExit,
+and OnFailure hooks. Disposing a suspended sandbox MUST abort without exec. A
+failing hook aborts the launch with `MS-SANDBOX-0010`.
+
+**Acceptance:** tests abort a suspended sandbox without exec and decode wait
+status, exit codes, signals, and resource usage.
+
+**Security:** a sandbox that has not been released never runs workload code.
+
+### FEAT-20-009 - Join mode for exec into a running sandbox
+
+`SandboxBuilder.JoinExisting` MUST accept only process-level settings and a
+cgroup, pin the target by pidfd, prove cgroup membership, and then join every
+target namespace and root before applying identity, descriptors, and seccomp.
+
+**Acceptance:** builder tests reject create-only settings in join mode;
+FEAT-17-004 regression guards pin the launcher order.
+
+**Security:** join mode cannot attach to a process outside the authorised cgroup
+or PID 1, and cannot bring its own rootfs or network namespace.
+
+### FEAT-20-010 - Structured telemetry
+
+The library MUST log workload exec and supervised exit through source-generated
+`LoggerMessage` methods (`MS-SANDBOX-0007`, `MS-SANDBOX-0008`) and record the
+`Mauve.Sandbox` meter instruments described under Metrics Impact. A workload
+terminated by `SIGSYS` MUST be reported as `MS-SANDBOX-0012` and counted with the
+`seccomp` exit outcome.
+
+**Acceptance:** logging methods are source-generated with catalogued codes, a
+meter-listener test observes the launch counter outcome for a rejected spec, and
+an opt-in rootless test observes the `seccomp` exit outcome for a seccomp kill
+rule.
+
+**Security:** telemetry carries no environment values, arguments, or paths
+beyond the executable path.
+
+### FEAT-20-011 - Product-scoped diagnostic catalogue
+
+Every visible sandbox warning or error MUST use a stable `MS-SANDBOX-NNNN` code
+catalogued in `SandboxErrorCodes` and discovered by repository governance.
+
+**Acceptance:** a catalogue test pins the codes; governance validates them with
+the `MF-` catalogue.
+
+**Security:** operators can identify sandbox failures without reading source.
+
+### FEAT-20-012 - Bounded environment and argv
+
+Environment names MUST be valid POSIX identifiers, and argv and environment
+sizes are bounded. The launcher MUST replace the whole environment with the spec
+environment before seccomp and exec.
+
+**Acceptance:** builder tests reject empty, digit-leading, and `=`-containing
+names.
+
+**Security:** the workload never inherits the caller's environment.
+
+### FEAT-20-013 - Library-managed cgroups and resource accounting
+
+`WithManagedCgroup` MUST create a uniquely named child of a caller-supplied
+cgroup v2 parent. It MUST write and read back each requested limit
+(`memory.max`, `memory.swap.max`, `cpu.weight`, `cpu.max`, `pids.max`), comparing
+the page-rounded value the kernel reports for memory limits. It MUST require
+`cgroup.kill`, and move the workload into the cgroup before exec. When the
+workload exits, the library MUST read `memory.peak`, `cpu.stat`, `pids.peak`, and
+`memory.events` and report them in the exit status, as `MS-SANDBOX-0016`, and in
+the meter. Disposal MUST kill every process in the cgroup, wait within a bound
+for it to drain, and remove it. A failure to create or configure the cgroup is
+`MS-SANDBOX-0013`; a failure to clean it up is `MS-SANDBOX-0014`. Managed and
+caller-owned cgroups are mutually exclusive.
+
+**Acceptance:** portable tests cover name and limit validation, page-rounded
+readback, exclusivity, and accounting parsing. Opt-in privileged tests observe
+the limits, non-zero usage and meter records, the namespaced `/proc/self/cgroup`,
+the directory being removed after exit, and a running workload being killed
+and drained on disposal.
+
+**Security:** a limit the kernel did not apply fails the launch, and disposal
+leaves no process or cgroup behind.
+
+### FEAT-20-014 - Landlock filesystem, port, and scope rules
+
+A `LandlockPolicy` MUST name the filesystem, TCP-port, and scope rights it handles,
+plus at most 64 path rules and 64 port rules, each granting a subset of the
+handled rights. Paths must be absolute and normalized. Before reporting the
+spec stage, the launcher MUST query the Landlock ABI and fail as unsupported
+when the kernel cannot enforce every handled right. It MUST apply the ruleset after
+descriptors are arranged, immediately before seccomp and exec, with
+NO_NEW_PRIVS set. A missing optional path is skipped; a missing required path
+fails the launch. Landlock is allowed in rootless and join modes.
+
+**Acceptance:** portable tests cover subset and bit validation, the required ABI,
+and the wire encoding. Opt-in rootless tests observe a write denied outside the
+granted paths, a missing required path failing the launch, and port rules
+failing closed (or denying unlisted ports) depending on the host's ABI.
+
+**Security:** a handled right is never silently dropped on an older kernel; the
+launch fails instead.
+
+### FEAT-20-015 - cgroup eBPF device allowlist
+
+A `SandboxDevicePolicy` (at most 64 rules) MUST compile into a
+`BPF_PROG_TYPE_CGROUP_DEVICE` program that allows a device open or mknod only
+when a rule matches its type, major, and minor and covers every requested
+access. Everything else is denied. The program MUST be attached with
+`BPF_F_ALLOW_MULTI` to a managed cgroup before the workload enters it, or to a
+caller-owned cgroup through `SandboxBpf.AttachDevicePolicy`. Load or attach
+failures are `MS-SANDBOX-0015`, and rootless specs MUST reject eBPF policies.
+
+**Acceptance:** an interpreter test that checks the verifier's constraints
+evaluates the standard and wildcard policies and the instruction limit. An
+opt-in privileged test observes an unlisted device open failing with EPERM
+while `/dev/null` still opens.
+
+**Security:** device access does not depend on the mount layout; the kernel
+checks every open and mknod.
+
+### FEAT-20-016 - cgroup eBPF egress policy
+
+A `SandboxEgressPolicy` (default action plus at most 64 ordered rules, each with
+destination network, protocols, and an inclusive port range) MUST compile into
+`BPF_PROG_TYPE_CGROUP_SOCK_ADDR` programs for IPv4 and IPv6 connect and for
+unconnected UDP sendmsg. The first matching rule decides; a denial fails with
+EPERM. IPv4-mapped IPv6 destinations MUST be evaluated by the IPv4 rules, and
+rules cannot name mapped networks. Attachment and failure handling are the same
+as FEAT-20-015 (`SandboxBpf.AttachEgressPolicy` for caller-owned cgroups).
+
+**Acceptance:** interpreter tests cover the platform denylist, rule order,
+default deny, port and protocol matching, and network splitting. An opt-in
+privileged test observes EPERM for a denied IPv4 destination, connection
+refused for an allowed one, and EPERM for the same destination reached through
+an IPv4-mapped IPv6 address.
+
+**Security:** the policy follows the process into any network namespace. Raw,
+packet, and unconnected ICMP ping sockets are not governed and need seccomp
+socket-family rules and capability reduction.
+
+## Metrics Impact
+
+**Instruments:** the `Mauve.Sandbox` meter adds `mauve.sandbox.launches`
+(counter, `{launch}`), `mauve.sandbox.start.duration` (histogram, `ms`),
+`mauve.sandbox.exits` (counter, `{exit}`), `mauve.sandbox.cgroup.memory.peak`
+(histogram, `By`), and `mauve.sandbox.cgroup.cpu.time` (histogram, `s`). It
+is separate from the `Mauve.Fleet` meter and the Fleet catalogue in
+`docs/metrics.md`.
+
+**Type / unit / tags / cardinality:** `mauve.sandbox.launches` has one tag,
+`outcome`, whose values are `started`, `error`, or an `MS-SANDBOX-NNNN` code
+(bounded by the catalogue). `mauve.sandbox.exits` has one tag, `outcome`, whose
+values are `exited`, `signaled`, `seccomp`, or `unknown`. The histograms are untagged.
+
+**Emission points:** `SandboxProcess` records a launch on successful exec and on
+every launch failure, records start duration on exec, and records one exit when
+`WaitForExitAsync` first observes termination. When the sandbox has a library-managed
+cgroup, the same first observation records its peak memory and CPU time once.
+
+**Continuous state:** none; no observable gauges are registered.
+
+**Privacy / security / performance:** no executable, path, argument, or
+environment value is used as a tag; one increment and one record per launch,
+plus at most two cgroup records per managed-cgroup exit, read from cgroup files
+the library already owns.
+
+**Dashboards / alerts:** none defined yet; consumers MAY alert on non-`started`
+outcomes.
+
+**Metric tests:** `LauncherIntegrationTests.Rejected_launches_are_counted_with_their_diagnostic_code`
+listens to the `Mauve.Sandbox` meter and checks that a rejected launch records its
+`MS-SANDBOX` outcome. The opt-in rootless test
+`LauncherIntegrationTests.Seccomp_kill_rules_are_reported_as_seccomp_exits`
+checks the `seccomp` exit outcome. The opt-in privileged test
+`CgroupTests.Privileged_managed_cgroup_applies_limits_reports_usage_and_is_removed`
+observes positive `mauve.sandbox.cgroup.memory.peak` and
+`mauve.sandbox.cgroup.cpu.time` records.
+
+## Verification
+
+Portable tests in `tests/Mauve.Sandbox.Tests` cover the builder, protocol,
+diagnostic catalogue, launcher verification, seccomp export, Landlock policy
+encoding, managed-cgroup validation and accounting parsing, and the eBPF
+device and egress programs, which a test interpreter evaluates under the
+verifier's constraints (`BpfInterpreter`). The rootless lane runs with
+`MAUVE_SANDBOX_ROOTLESS_TESTS=1` on a host that permits unprivileged user
+namespaces and includes Landlock enforcement. The privileged lane runs with
+`MAUVE_SANDBOX_PRIVILEGED_TESTS=1` as root on a writable cgroup v2 hierarchy and
+covers managed cgroups and kernel enforcement of the eBPF programs
+(`CgroupTests`). Gated tests declare their lane with
+`FeatureFact(..., Requires = SandboxTestLane.X)`. When the lane's environment
+variable, effective UID, Landlock ABI, or `/bin/bash` requirement is not met,
+xUnit reports the test as **skipped** with the reason in the test log, so a
+skipped lane is never counted as a pass. `PerformanceTests` records spec
+serialization and eBPF generation allocations, plus rootless start-to-exit
+latency, against `tests/Mauve.Sandbox.Tests/performance-baseline.json` and
+writes `artifacts/perf/mauve-sandbox-<arch>.json` (FEAT-11-011).
+`tests/Mauve.Fleet.Tests` covers the Fleet profile
+(`FleetSandboxProfileTests`, `FleetSeccompExportTests`) and launcher source
+regression guards (`SecurityGateRegressionTests`). Root-mode creation, QEMU
+seccomp (`QemuSeccompTests`), and Azure lanes are environment-gated and are not
+evidence unless they ran.
+
+## Diagrams
+
+### Placement
+
+```mermaid
+flowchart LR
+    FLEET["Mauve.Fleet.Kernel<br/>FleetSandboxProfile"] --> SANDBOX["Mauve.Sandbox<br/>SandboxBuilder / SandboxLauncher"]
+    SANDBOX -->|"posix_spawn + --control-fd"| LAUNCHER["mauve-sandbox-launcher<br/>(libseccomp 2.6.0 static)"]
+    LAUNCHER -->|"Landlock + seccomp, exec"| WORKLOAD["Sandboxed process"]
+    SANDBOX -->|"mkdir, limits, bpf(2) attach, usage"| CGROUP["cgroup v2<br/>device + egress eBPF"]
+    WORKLOAD -.->|"member of"| CGROUP
+    SANDBOX -.->|"no reference"| NOFLEET["Mauve.Fleet* packages"]
+```
+
+### Launch sequence
+
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant S as Mauve.Sandbox
+    participant L as mauve-sandbox-launcher
+    participant W as Workload
+    C->>S: Build() and StartAsync / CreateSuspendedAsync
+    S->>S: verify SHA-256 + ELF, open fd
+    S->>L: spawn verified fd, send Spec
+    L->>L: validate spec, compile seccomp
+    L->>L: namespaces, id maps, root, cgroup
+    L-->>S: StageReached / barrier
+    S->>L: Continue (ResumeAsync)
+    L->>W: identity, descriptors, Landlock, seccomp, exec
+    L-->>S: Ready(pid) + pidfd
+    W-->>L: exit (Supervised)
+    L-->>S: Exited(status, rusage)
+```
