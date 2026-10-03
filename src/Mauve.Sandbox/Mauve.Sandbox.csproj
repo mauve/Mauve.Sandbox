@@ -24,4 +24,94 @@
     <ItemGroup>
         <InternalsVisibleTo Include="Mauve.Sandbox.Tests" />
     </ItemGroup>
+
+    <!--
+      FEAT-20-001: default launcher pins. Mauve.Sandbox is one RID-neutral library that carries one
+      mauve-sandbox-launcher per architecture as runtimes/<rid>/native/mauve-sandbox-launcher in build and
+      publish output, and embeds a SHA-256 digest per architecture. At run time SandboxLauncher selects the
+      launcher for the process architecture, so every application version carries its own pinned launchers
+      and nothing is installed globally.
+
+      By default only the build host's architecture is built. MauveSandboxLauncherLinuxX64File and
+      MauveSandboxLauncherLinuxArm64File supply prebuilt launchers (for example from a cross build); each
+      supplied file is deployed and hashed. MauveSandboxBuildLauncher=false skips the host build. An
+      architecture without a launcher embeds no default. Callers can always pin a different launcher at
+      run time.
+    -->
+    <PropertyGroup>
+        <MauveSandboxBuildLauncher Condition="'$(MauveSandboxBuildLauncher)' == ''">true</MauveSandboxBuildLauncher>
+        <_MauveSandboxHostLauncherRid Condition="$(NETCoreSdkRuntimeIdentifier.EndsWith('-x64'))">linux-x64</_MauveSandboxHostLauncherRid>
+        <_MauveSandboxHostLauncherRid Condition="$(NETCoreSdkRuntimeIdentifier.EndsWith('-arm64'))">linux-arm64</_MauveSandboxHostLauncherRid>
+        <MauveSandboxBuildLauncher Condition="'$(_MauveSandboxHostLauncherRid)' == ''">false</MauveSandboxBuildLauncher>
+        <_MauveSandboxHostLauncherFile>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'native', 'mauve-sandbox-launcher', 'bin', '$(Configuration)', '$(_MauveSandboxHostLauncherRid)', 'mauve-sandbox-launcher'))</_MauveSandboxHostLauncherFile>
+        <MauveSandboxLauncherLinuxX64File Condition="'$(MauveSandboxLauncherLinuxX64File)' == '' and '$(MauveSandboxBuildLauncher)' == 'true' and '$(_MauveSandboxHostLauncherRid)' == 'linux-x64'">$(_MauveSandboxHostLauncherFile)</MauveSandboxLauncherLinuxX64File>
+        <MauveSandboxLauncherLinuxArm64File Condition="'$(MauveSandboxLauncherLinuxArm64File)' == '' and '$(MauveSandboxBuildLauncher)' == 'true' and '$(_MauveSandboxHostLauncherRid)' == 'linux-arm64'">$(_MauveSandboxHostLauncherFile)</MauveSandboxLauncherLinuxArm64File>
+    </PropertyGroup>
+
+    <Target Name="BuildMauveSandboxLauncher"
+            Condition="'$(MauveSandboxBuildLauncher)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+        <MSBuild Projects="$(MSBuildThisFileDirectory)..\..\native\mauve-sandbox-launcher\mauve-sandbox-launcher.proj"
+                 Targets="Build"
+                 Properties="Configuration=$(Configuration);NativeRuntimeIdentifier=$(_MauveSandboxHostLauncherRid)" />
+    </Target>
+
+    <Target Name="CollectMauveSandboxLaunchers"
+            DependsOnTargets="BuildMauveSandboxLauncher"
+            Condition="'$(DesignTimeBuild)' != 'true'">
+        <ItemGroup>
+            <_MauveSandboxLauncher Remove="@(_MauveSandboxLauncher)" />
+            <_MauveSandboxLauncher Include="$(MauveSandboxLauncherLinuxX64File)" Rid="linux-x64" Condition="'$(MauveSandboxLauncherLinuxX64File)' != ''" />
+            <_MauveSandboxLauncher Include="$(MauveSandboxLauncherLinuxArm64File)" Rid="linux-arm64" Condition="'$(MauveSandboxLauncherLinuxArm64File)' != ''" />
+        </ItemGroup>
+        <Error Condition="'@(_MauveSandboxLauncher)' != '' and !Exists('%(_MauveSandboxLauncher.FullPath)')"
+               Text="[MS-SANDBOX-0018] The %(_MauveSandboxLauncher.Rid) launcher '%(_MauveSandboxLauncher.Identity)' does not exist, so it cannot be deployed or pinned." />
+    </Target>
+
+    <!-- CopyToOutputDirectory items also flow to referencing projects' build and publish output. -->
+    <Target Name="AddMauveSandboxLaunchersToOutput"
+            BeforeTargets="AssignTargetPaths"
+            DependsOnTargets="CollectMauveSandboxLaunchers"
+            Condition="'$(DesignTimeBuild)' != 'true'">
+        <ItemGroup>
+            <None Include="@(_MauveSandboxLauncher)"
+                  Link="runtimes/%(_MauveSandboxLauncher.Rid)/native/mauve-sandbox-launcher"
+                  CopyToOutputDirectory="PreserveNewest"
+                  CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="GenerateMauveSandboxLauncherDefaults"
+            BeforeTargets="CoreCompile"
+            DependsOnTargets="CollectMauveSandboxLaunchers">
+        <PropertyGroup>
+            <MauveSandboxLauncherDefaultsFile>$(IntermediateOutputPath)SandboxLauncherDefaults.g.cs</MauveSandboxLauncherDefaultsFile>
+        </PropertyGroup>
+        <GetFileHash Condition="'@(_MauveSandboxLauncher)' != ''"
+                     Files="@(_MauveSandboxLauncher)"
+                     Algorithm="SHA256"
+                     HashEncoding="hex">
+            <Output TaskParameter="Items" ItemName="_MauveSandboxHashedLauncher" />
+        </GetFileHash>
+        <PropertyGroup>
+            <_MauveSandboxLinuxX64Sha256>@(_MauveSandboxHashedLauncher->WithMetadataValue('Rid', 'linux-x64')->Metadata('FileHash'))</_MauveSandboxLinuxX64Sha256>
+            <_MauveSandboxLinuxArm64Sha256>@(_MauveSandboxHashedLauncher->WithMetadataValue('Rid', 'linux-arm64')->Metadata('FileHash'))</_MauveSandboxLinuxArm64Sha256>
+        </PropertyGroup>
+        <ItemGroup>
+            <_MauveSandboxLauncherDefaultsLine Include="// &lt;auto-generated/&gt; by Mauve.Sandbox.csproj (FEAT-20-001)." />
+            <_MauveSandboxLauncherDefaultsLine Include="namespace Mauve.Sandbox%3B" />
+            <_MauveSandboxLauncherDefaultsLine Include="internal static class SandboxLauncherDefaults" />
+            <_MauveSandboxLauncherDefaultsLine Include="{" />
+            <_MauveSandboxLauncherDefaultsLine Include="    internal const string LinuxX64Sha256 = &quot;$(_MauveSandboxLinuxX64Sha256.ToLowerInvariant())&quot;%3B" />
+            <_MauveSandboxLauncherDefaultsLine Include="    internal const string LinuxArm64Sha256 = &quot;$(_MauveSandboxLinuxArm64Sha256.ToLowerInvariant())&quot;%3B" />
+            <_MauveSandboxLauncherDefaultsLine Include="}" />
+        </ItemGroup>
+        <WriteLinesToFile File="$(MauveSandboxLauncherDefaultsFile)"
+                          Lines="@(_MauveSandboxLauncherDefaultsLine)"
+                          Overwrite="true"
+                          WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <Compile Include="$(MauveSandboxLauncherDefaultsFile)" />
+            <FileWrites Include="$(MauveSandboxLauncherDefaultsFile)" />
+        </ItemGroup>
+    </Target>
 </Project>

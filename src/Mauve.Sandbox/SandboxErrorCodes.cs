@@ -67,6 +67,9 @@ public static class SandboxErrorCodes
     /// <summary>A launcher-executed file operation failed.</summary>
     public const string FileOperationFailed = "MS-SANDBOX-0017";
 
+    /// <summary>No build-embedded default launcher pin is available for the process architecture.</summary>
+    public const string DefaultLauncherUnavailable = "MS-SANDBOX-0018";
+
     private static readonly SandboxErrorCodeDefinition[] DefinitionArray =
     [
         new("MS-SANDBOX-0001", "Error", "FEAT-20-002", "The sandbox launcher failed while preparing or starting the sandbox.", "Inspect the reported stage, errno, and detail; fix the host condition or spec value it names."),
@@ -86,6 +89,7 @@ public static class SandboxErrorCodes
         new("MS-SANDBOX-0015", "Error", "FEAT-20-015", "A cgroup eBPF device or egress program could not be loaded or attached.", "Run as root on a kernel with CONFIG_BPF_SYSCALL and CONFIG_CGROUP_BPF, and inspect the reported errno and verifier detail."),
         new("MS-SANDBOX-0016", "Information", "FEAT-20-013", "Resource usage of a library-managed cgroup was recorded when the sandbox ended.", "No action required; compare the peak memory and CPU time with the configured limits."),
         new("MS-SANDBOX-0017", "Error", "FEAT-20-018", "A launcher-executed file operation failed; detail includes the bounded operation index and failure reason.", "Inspect the operation index and errno, fix the input tree or requested operation, and retry the batch."),
+        new("MS-SANDBOX-0018", "Error", "FEAT-20-001", "No default sandbox launcher digest was embedded for the process architecture, or a supplied build-time launcher file is missing.", "Build Mauve.Sandbox on the target architecture or supply MauveSandboxLauncherLinuxX64File/MauveSandboxLauncherLinuxArm64File, or pass an explicit launcher path and digest at run time."),
     ];
 
     /// <summary>The FEAT-20 diagnostic catalogue definitions.</summary>

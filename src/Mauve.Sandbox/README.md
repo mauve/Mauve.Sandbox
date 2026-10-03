@@ -70,6 +70,29 @@ host architecture (`linux-x64` or `linux-arm64`). Rootless mode needs
 unprivileged user namespaces. Landlock needs `CONFIG_SECURITY_LANDLOCK` and
 `landlock` in the `lsm=` list.
 
+## Launcher deployment and pinning
+
+Mauve.Sandbox is one RID-neutral library. Its build places one launcher per
+architecture at `runtimes/<rid>/native/mauve-sandbox-launcher` in your build and
+publish output, AOT included, and embeds each launcher's SHA-256 digest.
+`new SandboxLauncher()` picks the launcher for the process architecture under
+`AppContext.BaseDirectory`. Each application version therefore ships its own
+pinned launchers, and two versions on one host never share an unversioned global
+binary. `SandboxLauncher.DefaultLauncherPath` and `DefaultLauncherSha256` expose
+the selected pin.
+
+By default only the build host's architecture is built. Supply prebuilt
+launchers with the `MauveSandboxLauncherLinuxX64File` and
+`MauveSandboxLauncherLinuxArm64File` MSBuild properties; they are copied and
+hashed the same way. `MauveSandboxBuildLauncher=false` skips the host build. If
+no digest was embedded for the running architecture, `new SandboxLauncher()`
+fails with `MS-SANDBOX-0018`. To pin a different launcher at run time, pass an
+explicit path and digest:
+
+```csharp
+var launcher = new SandboxLauncher("/opt/app/2.1.0/mauve-sandbox-launcher", "<sha-256 hex>");
+```
+
 ## Examples
 
 ### Run a command rootless and capture its output
@@ -77,9 +100,9 @@ unprivileged user namespaces. Landlock needs `CONFIG_SECURITY_LANDLOCK` and
 ```csharp
 using Mauve.Sandbox;
 
-var launcher = new SandboxLauncher(
-    "/usr/libexec/mauve-sandbox-launcher",
-    "<pinned sha-256 hex of the launcher>");
+// Uses runtimes/<rid>/native/mauve-sandbox-launcher next to the application and
+// the SHA-256 digest embedded when Mauve.Sandbox was built.
+var launcher = new SandboxLauncher();
 
 var spec = SandboxBuilder.Create("/bin/sh", "/bin/sh", "-c", "echo hello")
     .WithPrivilege(SandboxPrivilege.Rootless)

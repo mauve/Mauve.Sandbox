@@ -3,7 +3,8 @@
 ## Status
 
 The `Mauve.Sandbox` library and the `mauve-sandbox-launcher` native launcher are
-**PARTIAL**. Launcher verification, the versioned control protocol, builder
+**PARTIAL**. Launcher verification, build-embedded per-architecture default launcher
+pins (host architecture built by default), the versioned control protocol, builder
 validation, descriptor/stdio exposure, generic new-mount-API filesystem mounts,
 launcher-executed file-operation batches, libseccomp policy compilation and export,
 suspended start, lifecycle hooks, join mode, the diagnostic catalogue, Landlock
@@ -18,8 +19,10 @@ privileged tests (`MAUVE_SANDBOX_PRIVILEGED_TESTS=1` as root). These are
 **PROTECTED/ENVIRONMENT-GATED** and are evidence only where that lane ran.
 Root-mode Fleet workload creation on the appliance and the QEMU seccomp lane are
 **PROTECTED/ENVIRONMENT-GATED**. Landlock TCP-port and scope rules need Landlock
-ABI 4 and 6 and fail closed on older kernels. The relink-kit release asset and
-seccomp user-notification supervision helpers are **PLANNED**.
+ABI 4 and 6 and fail closed on older kernels. The relink-kit release asset, seccomp user-notification supervision helpers,
+cross-compiled and statically linked (musl-compatible) launchers for the
+non-host architecture, and NuGet packaging that keeps the
+`runtimes/<rid>/native` layout for RID-specific publishes are **PLANNED**.
 
 ## Capability
 
@@ -57,8 +60,27 @@ the caller-supplied pin and that it is a native 64-bit ELF executable, and spawn
 exactly the verified file through the open descriptor. The launcher process MUST
 be reaped through its pidfd.
 
+Mauve.Sandbox MUST be a single RID-neutral library that carries one launcher
+per architecture at `runtimes/<rid>/native/mauve-sandbox-launcher`
+(`linux-x64`, `linux-arm64`) in build and publish output, including AOT and
+RID-specific publishes, and MUST embed each launcher's build-time SHA-256
+digest. `new SandboxLauncher()` MUST select the launcher and digest for the
+process architecture under `AppContext.BaseDirectory`
+(`SandboxLauncher.DefaultLauncherPath`, `DefaultLauncherSha256`), so every
+application version carries its own pinned launchers and no unversioned global
+install is required. By default the build compiles only the build host's
+architecture; `MauveSandboxLauncherLinuxX64File` and
+`MauveSandboxLauncherLinuxArm64File` supply prebuilt launchers, which are
+deployed and hashed. Callers MAY pin a different launcher at run time through
+the explicit path and digest constructors. Without an embedded digest for the
+process architecture the default constructor MUST fail with `MS-SANDBOX-0018`;
+a supplied launcher file that does not exist MUST fail the build with
+`MS-SANDBOX-0018`.
+
 **Acceptance:** a mismatched digest or a non-native ELF fails with
-`MS-SANDBOX-0003` before any process is spawned.
+`MS-SANDBOX-0003` before any process is spawned. The build-embedded
+default equals the digest of the deployed `runtimes/<rid>/native` launcher, and a missing
+default fails closed with `MS-SANDBOX-0018`.
 
 **Security:** a replaced or tampered launcher is never executed (no
 time-of-check/time-of-use window between verification and exec).
@@ -385,7 +407,8 @@ observes positive `mauve.sandbox.cgroup.memory.peak` and
 ## Verification
 
 Portable tests in `tests/Mauve.Sandbox.Tests` cover the builder, protocol,
-diagnostic catalogue, launcher verification, generic filesystem mount encoding,
+diagnostic catalogue, launcher verification, the build-embedded default launcher pin and
+its `runtimes/<rid>/native` deployment, generic filesystem mount encoding,
 file-operation batch validation and encoding, seccomp export, Landlock policy
 encoding, managed-cgroup validation and accounting parsing, and the eBPF
 device and egress programs, which a test interpreter evaluates under the

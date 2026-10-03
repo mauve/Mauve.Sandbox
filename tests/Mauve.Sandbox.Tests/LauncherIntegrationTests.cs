@@ -120,6 +120,57 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxErrorCodes.LauncherVerificationFailed, failure.Code);
     }
 
+    [FeatureFact("FEAT-20", "FEAT-20-001")]
+    public async Task Build_embedded_default_pin_is_the_deployed_runtime_launcher()
+    {
+        var runtimeIdentifier = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "linux-arm64" : "linux-x64";
+        var expectedPath = Path.Join(AppContext.BaseDirectory, "runtimes", runtimeIdentifier, "native", "mauve-sandbox-launcher");
+        string builtDigest;
+        using (var built = File.OpenRead(LauncherPath))
+        {
+            builtDigest = Convert.ToHexStringLower(await SHA256.HashDataAsync(built).ConfigureAwait(false));
+        }
+
+        string deployedDigest;
+        using (var deployed = File.OpenRead(expectedPath))
+        {
+            deployedDigest = Convert.ToHexStringLower(await SHA256.HashDataAsync(deployed).ConfigureAwait(false));
+        }
+
+        var launcher = new SandboxLauncher();
+        var pfc = await launcher.ExportSeccompAsync(SandboxBuilderTests.Valid().Build(), SeccompExportFormat.Pfc).ConfigureAwait(false);
+
+        Assert.Equal(expectedPath, SandboxLauncher.DefaultLauncherPath);
+        Assert.Equal(expectedPath, launcher.LauncherPath);
+        Assert.Equal(builtDigest, SandboxLauncher.DefaultLauncherSha256);
+        Assert.Equal(builtDigest, deployedDigest);
+        Assert.NotEmpty(pfc);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-001")]
+    public void Default_pin_selects_the_runtime_launcher_for_each_architecture()
+    {
+        var x64 = new string('a', 64);
+        var arm64 = new string('b', 64);
+
+        Assert.Equal(
+            new SandboxLauncherPin("/opt/app/runtimes/linux-x64/native/mauve-sandbox-launcher", x64),
+            SandboxLauncher.ResolveDefault(Architecture.X64, "/opt/app/", x64, arm64));
+        Assert.Equal(
+            new SandboxLauncherPin("/opt/app/runtimes/linux-arm64/native/mauve-sandbox-launcher", arm64),
+            SandboxLauncher.ResolveDefault(Architecture.Arm64, "/opt/app/", x64, arm64));
+        Assert.Null(SandboxLauncher.ResolveDefault(Architecture.Arm64, "/opt/app/", x64, string.Empty));
+        Assert.Null(SandboxLauncher.ResolveDefault(Architecture.RiscV64, "/opt/app/", x64, arm64));
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-001")]
+    public void Missing_default_pin_fails_closed()
+    {
+        var failure = Assert.Throws<SandboxException>(() => SandboxLauncher.RequireDefault(null));
+
+        Assert.Equal(SandboxErrorCodes.DefaultLauncherUnavailable, failure.Code);
+    }
+
     [FeatureFact("FEAT-20", "FEAT-20-004", Requires = SandboxTestLane.Rootless)]
     public async Task Rootless_sandbox_runs_a_workload_with_piped_output()
     {

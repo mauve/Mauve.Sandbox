@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Mauve.Sandbox.Protocol;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,6 +32,25 @@ public sealed class SandboxLauncher
         _logger = logger ?? NullLogger.Instance;
     }
 
+    /// <summary>
+    /// Creates a launcher pinned to the build-embedded default for the process architecture
+    /// (<see cref="DefaultLauncherPath"/> and <see cref="DefaultLauncherSha256"/>). Use another constructor
+    /// to pin a different launcher at run time.
+    /// </summary>
+    /// <exception cref="SandboxException">
+    /// No default pin was embedded for the process architecture (<c>MS-SANDBOX-0018</c>).
+    /// </exception>
+    public SandboxLauncher(ILogger? logger = null)
+        : this(RequireDefault(DefaultPin), logger)
+    {
+    }
+
+    private SandboxLauncher(SandboxLauncherPin pin, ILogger? logger)
+        : this(pin.Path, pin.Sha256, logger)
+    {
+    }
+
+
     /// <summary>Creates a launcher from a hexadecimal SHA-256 digest.</summary>
     public SandboxLauncher(string launcherPath, string sha256Hex, ILogger? logger = null)
         : this(launcherPath, Convert.FromHexString(sha256Hex ?? throw new ArgumentNullException(nameof(sha256Hex))), logger)
@@ -39,6 +59,48 @@ public sealed class SandboxLauncher
 
     /// <summary>The absolute path of the pinned launcher binary.</summary>
     public string LauncherPath { get; }
+
+    /// <summary>
+    /// The default launcher for the process architecture,
+    /// <c>runtimes/&lt;rid&gt;/native/mauve-sandbox-launcher</c> under <see cref="AppContext.BaseDirectory"/>,
+    /// or <see langword="null"/> when the Mauve.Sandbox build embedded no digest for that architecture.
+    /// </summary>
+    public static string? DefaultLauncherPath => DefaultPin?.Path;
+
+    /// <summary>
+    /// The lowercase hexadecimal SHA-256 digest of <see cref="DefaultLauncherPath"/> computed when
+    /// Mauve.Sandbox was built, or <see langword="null"/> when no default was embedded.
+    /// </summary>
+    public static string? DefaultLauncherSha256 => DefaultPin?.Sha256;
+
+    private static SandboxLauncherPin? DefaultPin => ResolveDefault(
+        RuntimeInformation.ProcessArchitecture,
+        AppContext.BaseDirectory,
+        SandboxLauncherDefaults.LinuxX64Sha256,
+        SandboxLauncherDefaults.LinuxArm64Sha256);
+
+    internal static SandboxLauncherPin? ResolveDefault(
+        Architecture architecture,
+        string baseDirectory,
+        string linuxX64Sha256,
+        string linuxArm64Sha256)
+    {
+        var (runtimeIdentifier, sha256) =
+            architecture == Architecture.X64 ? ("linux-x64", linuxX64Sha256)
+            : architecture == Architecture.Arm64 ? ("linux-arm64", linuxArm64Sha256)
+            : (string.Empty, string.Empty);
+        return sha256.Length == 0
+            ? null
+            : new SandboxLauncherPin(Path.Join(baseDirectory, "runtimes", runtimeIdentifier, "native", "mauve-sandbox-launcher"), sha256);
+    }
+
+    internal static SandboxLauncherPin RequireDefault(SandboxLauncherPin? pin) =>
+        pin ?? throw new SandboxException(
+            SandboxErrorCodes.DefaultLauncherUnavailable,
+            SandboxFailureCategory.Verification,
+            SandboxStage.Protocol,
+            0,
+            "no default launcher pin was embedded for the process architecture; pass an explicit launcher path and SHA-256 digest");
 
     /// <summary>Creates the sandbox and execs the workload; returns once exec succeeded.</summary>
     public async Task<SandboxProcess> StartAsync(SandboxSpec spec, CancellationToken cancellationToken = default)
@@ -94,7 +156,7 @@ public sealed class SandboxLauncher
             _ => throw new ArgumentOutOfRangeException(nameof(format)),
         };
         using var executable = LauncherProcess.OpenVerified(LauncherPath, _sha256);
-        var pipeEnds = new Dictionary<int, System.Runtime.InteropServices.SafeHandle>();
+        var pipeEnds = new Dictionary<int, SafeHandle>();
         var pipes = new List<SafeFileHandle>();
         try
         {
@@ -109,7 +171,7 @@ public sealed class SandboxLauncher
                 }
             }
 
-            var passed = new List<System.Runtime.InteropServices.SafeHandle>();
+            var passed = new List<SafeHandle>();
             var payload = SpecWriter.Write(spec, [], pipeEnds, passed);
             var (outputRead, outputWrite) = SandboxProcess.CreatePipe();
             using var outputReader = outputRead;
@@ -181,7 +243,7 @@ public sealed class SandboxLauncher
     {
         ArgumentNullException.ThrowIfNull(batch);
         using var executable = LauncherProcess.OpenVerified(LauncherPath, _sha256);
-        var passed = new List<System.Runtime.InteropServices.SafeHandle>();
+        var passed = new List<SafeHandle>();
         var payload = SpecWriter.Write(batch, passed);
         using var channel = ControlChannel.Create(out var controlChild);
         LauncherProcess launcher;
