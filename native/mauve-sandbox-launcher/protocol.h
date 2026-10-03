@@ -1,5 +1,5 @@
 /*
- * mauve-sandbox-launcher control protocol, version 1 (FEAT-20, ADR-0018).
+ * mauve-sandbox-launcher control protocol, version 2 (FEAT-20, ADR-0018).
  *
  * The caller and the launcher exchange messages over one AF_UNIX
  * SOCK_SEQPACKET socket whose descriptor number is the only command-line
@@ -16,8 +16,8 @@
 #include <stdint.h>
 
 #define MS_PROTOCOL_MAGIC UINT32_C(0x5842534d)
-#define MS_PROTOCOL_VERSION UINT16_C(1)
-#define MS_MAX_SPEC_BYTES 65536U
+#define MS_PROTOCOL_VERSION UINT16_C(2)
+#define MS_MAX_SPEC_BYTES 262144U
 #define MS_MAX_PASSED_FDS 64U
 #define MS_MAX_DETAIL_BYTES 256U
 
@@ -38,7 +38,8 @@ enum ms_message_type {
     MS_MSG_EXECUTED = 19,
     MS_MSG_FAILURE = 20,
     MS_MSG_EXITED = 21,
-    MS_MSG_SECCOMP_NOTIFY_FD = 22
+    MS_MSG_SECCOMP_NOTIFY_FD = 22,
+    MS_MSG_OPERATIONS_DONE = 23
 };
 
 struct ms_stage_payload {
@@ -87,7 +88,8 @@ enum ms_failure_category {
     MS_FAILURE_SPEC = 2,
     MS_FAILURE_UNSUPPORTED = 4,
     MS_FAILURE_FD_POLICY = 5,
-    MS_FAILURE_PROTOCOL = 6
+    MS_FAILURE_PROTOCOL = 6,
+    MS_FAILURE_FILE_OPERATION = 10
 };
 
 enum ms_stage {
@@ -112,7 +114,8 @@ enum ms_stage {
     MS_STAGE_JOIN = 19,
     MS_STAGE_SUPERVISE = 20,
     MS_STAGE_CONFINED = 21,
-    MS_STAGE_LANDLOCK = 22
+    MS_STAGE_LANDLOCK = 22,
+    MS_STAGE_FILE_OPERATIONS = 23
 };
 
 enum ms_barrier {
@@ -153,8 +156,14 @@ enum ms_spec_tag {
     MS_TAG_JOIN = 23,
     MS_TAG_LANDLOCK = 24,
     MS_TAG_LANDLOCK_PATH = 25,
-    MS_TAG_LANDLOCK_PORT = 26
+    MS_TAG_LANDLOCK_PORT = 26,
+    MS_TAG_ROOTFS_MOUNT = 27,
+    MS_TAG_MODE = 28,
+    MS_TAG_OPERATION_DIRECTORY = 29,
+    MS_TAG_FILE_OPERATION = 30
 };
+
+enum ms_spec_mode { MS_MODE_PROCESS = 0, MS_MODE_FILE_OPERATIONS = 1 };
 
 enum ms_privilege { MS_PRIVILEGE_AUTO = 0, MS_PRIVILEGE_ROOT = 1, MS_PRIVILEGE_ROOTLESS = 2 };
 
@@ -176,6 +185,9 @@ enum ms_network_mode { MS_NETWORK_ISOLATED = 0, MS_NETWORK_JOIN = 1, MS_NETWORK_
 #define MS_CAPABILITIES_AMBIENT 1U
 #define MS_EXECUTABLE_PATH_SEARCH 1U
 #define MS_ROOTFS_READONLY 1U
+#define MS_ROOTFS_NOSUID 2U
+#define MS_ROOTFS_NODEV 4U
+#define MS_ROOTFS_NOEXEC 8U
 
 enum ms_root_adoption { MS_ADOPTION_NEVER = 0, MS_ADOPTION_ALWAYS = 1, MS_ADOPTION_AUTO = 2 };
 
@@ -184,8 +196,23 @@ enum ms_mount_type {
     MS_MOUNT_BIND = 2,
     MS_MOUNT_PROC = 3,
     MS_MOUNT_DEVICES = 4,
-    MS_MOUNT_SYMLINK = 5
+    MS_MOUNT_SYMLINK = 5,
+    MS_MOUNT_FILESYSTEM = 6
 };
+
+enum ms_fs_parameter_kind { MS_FS_PARAM_FLAG = 1, MS_FS_PARAM_STRING = 2 };
+
+enum ms_file_operation_kind {
+    MS_OP_CHOWN = 1,
+    MS_OP_CHMOD = 2,
+    MS_OP_MKNOD = 3,
+    MS_OP_SETXATTR = 4,
+    MS_OP_CLONE_TREE = 5,
+    MS_OP_REMOVE_TREE = 6
+};
+
+enum ms_node_type { MS_NODE_FIFO = 1, MS_NODE_CHAR = 2, MS_NODE_BLOCK = 3 };
+#define MS_CLONE_REQUIRE_REFLINK 1U
 
 enum ms_mount_flag {
     MS_MOUNT_READONLY = 1U << 0,

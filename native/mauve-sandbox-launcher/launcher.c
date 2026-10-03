@@ -15,12 +15,15 @@
 #define _GNU_SOURCE
 
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <grp.h>
 #include <limits.h>
 #include <linux/capability.h>
 #include <linux/close_range.h>
+#include <linux/fs.h>
 #include <linux/magic.h>
+#include <linux/mount.h>
 #include <linux/nsfs.h>
 #include <linux/openat2.h>
 #include <net/if.h>
@@ -47,6 +50,7 @@
 #include <sys/types.h>
 #include <sys/uio.h>
 #include <sys/wait.h>
+#include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -60,6 +64,27 @@
 #endif
 #ifndef SYS_openat2
 #define SYS_openat2 437
+#endif
+#ifndef SYS_fsopen
+#define SYS_fsopen 430
+#endif
+#ifndef SYS_fsconfig
+#define SYS_fsconfig 431
+#endif
+#ifndef SYS_fsmount
+#define SYS_fsmount 432
+#endif
+#ifndef SYS_move_mount
+#define SYS_move_mount 429
+#endif
+#ifndef SYS_copy_file_range
+#define SYS_copy_file_range 326
+#endif
+#ifndef AT_EMPTY_PATH
+#define AT_EMPTY_PATH 0x1000
+#endif
+#ifndef RENAME_NOREPLACE
+#define RENAME_NOREPLACE (1U << 0)
 #endif
 #ifndef CLONE_NEWTIME
 #define CLONE_NEWTIME 0x00000080
@@ -92,13 +117,48 @@
 #define MAX_ID_MAPS 8U
 #define MAX_RLIMITS 16U
 #define MAX_MOUNTS 64U
+#define MAX_FS_PARAMETERS 512U
 #define MAX_FDS 64U
 #define MAX_FD_TARGET 1023U
 #define MAX_SECCOMP_RULES 1024U
 #define MAX_SECCOMP_ARGS 6U
 #define MAX_PATH_COMPONENTS 64U
 #define MAX_LANDLOCK_RULES 64U
+#define MAX_FILE_OPERATIONS 65536U
+#define MAX_TREE_DEPTH 256U
+#define MAX_HARDLINKS 4096U
 #define LAUNCHER_FAILURE_EXIT 125
+
+#ifndef FSOPEN_CLOEXEC
+#define FSOPEN_CLOEXEC 0x00000001U
+#endif
+#ifndef FSCONFIG_SET_FLAG
+#define FSCONFIG_SET_FLAG 0
+#endif
+#ifndef FSCONFIG_SET_STRING
+#define FSCONFIG_SET_STRING 1
+#endif
+#ifndef FSCONFIG_CMD_CREATE
+#define FSCONFIG_CMD_CREATE 6
+#endif
+#ifndef FSMOUNT_CLOEXEC
+#define FSMOUNT_CLOEXEC 0x00000001U
+#endif
+#ifndef MOVE_MOUNT_F_EMPTY_PATH
+#define MOVE_MOUNT_F_EMPTY_PATH 0x00000004U
+#endif
+#ifndef MOUNT_ATTR_RDONLY
+#define MOUNT_ATTR_RDONLY 0x00000001ULL
+#endif
+#ifndef MOUNT_ATTR_NOSUID
+#define MOUNT_ATTR_NOSUID 0x00000002ULL
+#endif
+#ifndef MOUNT_ATTR_NODEV
+#define MOUNT_ATTR_NODEV 0x00000004ULL
+#endif
+#ifndef MOUNT_ATTR_NOEXEC
+#define MOUNT_ATTR_NOEXEC 0x00000008ULL
+#endif
 
 struct id_map {
     uint32_t inside;
@@ -119,6 +179,27 @@ struct mount_entry {
     uint64_t size;
     const char *target;
     const char *source;
+    const char *fs_type;
+    size_t parameter_count;
+    struct fs_parameter {
+        uint32_t kind;
+        const char *key;
+        const char *value;
+    } parameters[MAX_FS_PARAMETERS];
+};
+
+struct file_operation {
+    uint32_t kind;
+    uint32_t directory;
+    uint32_t second_directory;
+    uint32_t first;
+    uint32_t second;
+    uint32_t third;
+    uint32_t fourth;
+    const char *path;
+    const char *second_path;
+    const uint8_t *value;
+    size_t value_length;
 };
 
 struct fd_entry {
@@ -161,6 +242,7 @@ struct landlock_port {
 };
 
 struct spec {
+    uint32_t mode;
     bool has_privilege;
     uint32_t privilege;
     bool has_namespaces;
@@ -196,6 +278,8 @@ struct spec {
     const char *root_adoption_path;
     struct mount_entry mounts[MAX_MOUNTS];
     size_t mount_count;
+    bool has_rootfs_mount;
+    struct mount_entry rootfs_mount;
     uint32_t cgroup_fd;
     struct fd_entry fds[MAX_FDS];
     size_t fd_count;
@@ -216,6 +300,10 @@ struct spec {
     size_t landlock_path_count;
     struct landlock_port landlock_ports[MAX_LANDLOCK_RULES];
     size_t landlock_port_count;
+    uint32_t operation_directories[MAX_FDS];
+    size_t operation_directory_count;
+    struct file_operation operations[MAX_FILE_OPERATIONS];
+    size_t operation_count;
 };
 
 static int control_fd = -1;
@@ -228,9 +316,15 @@ static size_t passed_fd_count;
 static bool passed_fd_used[MS_MAX_PASSED_FDS];
 static char string_arena[MS_MAX_SPEC_BYTES + MS_MAX_SPEC_BYTES / 2U];
 static size_t string_arena_used;
+static uint8_t binary_arena[MS_MAX_SPEC_BYTES];
+static size_t binary_arena_used;
 static scmp_filter_ctx main_filter;
 static scmp_filter_ctx notify_filter;
 static unsigned long capability_last = 40UL;
+
+static void make_pipe(int descriptors[2]);
+static void map_user_namespace(pid_t target);
+static void check_namespace_support(void);
 
 static const char *category_code(uint32_t category)
 {
@@ -239,6 +333,7 @@ static const char *category_code(uint32_t category)
     case MS_FAILURE_UNSUPPORTED: return "MS-SANDBOX-0004";
     case MS_FAILURE_FD_POLICY: return "MS-SANDBOX-0005";
     case MS_FAILURE_PROTOCOL: return "MS-SANDBOX-0006";
+    case MS_FAILURE_FILE_OPERATION: return "MS-SANDBOX-0017";
     default: return "MS-SANDBOX-0001";
     }
 }
@@ -548,6 +643,22 @@ static const char *read_string(struct reader *reader, size_t length, bool allow_
     return value;
 }
 
+static const uint8_t *read_bytes(struct reader *reader, size_t length)
+{
+    if (length > reader->remaining || length > MAX_STRING) {
+        reject_spec("invalid byte value length");
+    }
+    if (binary_arena_used + length > sizeof(binary_arena)) {
+        reject_spec("specification byte values too large");
+    }
+    uint8_t *value = &binary_arena[binary_arena_used];
+    memcpy(value, reader->cursor, length);
+    binary_arena_used += length;
+    reader->cursor += length;
+    reader->remaining -= length;
+    return value;
+}
+
 static const char *read_rest(struct reader *reader, bool allow_empty)
 {
     return read_string(reader, reader->remaining, allow_empty);
@@ -603,6 +714,7 @@ static bool valid_absolute_path(const char *path)
     if (path == NULL || path[0] != '/') {
         return false;
     }
+
     if (strcmp(path, "/") == 0) {
         return true;
     }
@@ -625,34 +737,187 @@ static bool valid_absolute_path(const char *path)
     return true;
 }
 
-static void read_mount(struct reader *reader)
+static bool valid_pattern(const char *value, size_t maximum, bool plus)
 {
-    if (spec.mount_count == MAX_MOUNTS) {
-        reject_spec("too many mounts");
+    size_t length = strlen(value);
+    if (length == 0 || length > maximum) {
+        return false;
     }
-    struct mount_entry *entry = &spec.mounts[spec.mount_count++];
+    for (size_t index = 0; index < length; index++) {
+        char character = value[index];
+        if (!((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') ||
+              character == '.' || character == '_' || character == '-' || (plus && character == '+'))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool valid_fs_type(const char *value)
+{
+    return valid_pattern(value, 64U, false);
+}
+
+static bool valid_fs_key(const char *value)
+{
+    return valid_pattern(value, 64U, true);
+}
+
+static bool valid_relative_path(const char *path, bool allow_dot)
+{
+    if (path == NULL || path[0] == '\0' || path[0] == '/') {
+        return false;
+    }
+    if (strcmp(path, ".") == 0) {
+        return allow_dot;
+    }
+    const char *component = path;
+    while (*component != '\0') {
+        const char *end = strchr(component, '/');
+        size_t length = end == NULL ? strlen(component) : (size_t)(end - component);
+        if (length == 0 || length > NAME_MAX || (length == 1 && component[0] == '.') ||
+            (length == 2 && component[0] == '.' && component[1] == '.')) {
+            return false;
+        }
+        if (end == NULL) {
+            break;
+        }
+        component = end + 1;
+        if (*component == '\0') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void read_mount_entry(struct reader *reader, struct mount_entry *entry, bool root_mount)
+{
     entry->type = read_u32(reader);
     entry->flags = read_u32(reader);
     entry->mode = read_u32(reader);
     uint32_t target_length = read_u32(reader);
     entry->size = read_u64(reader);
+    uint32_t source_length = read_u32(reader);
+    uint32_t fs_type_length = read_u32(reader);
     entry->target = read_string(reader, target_length, false);
-    entry->source = read_rest(reader, true);
-    if (entry->type < MS_MOUNT_TMPFS || entry->type > MS_MOUNT_SYMLINK ||
+    entry->source = read_string(reader, source_length, true);
+    entry->fs_type = read_string(reader, fs_type_length, true);
+    while (reader->remaining > 0) {
+        if (entry->parameter_count == MAX_FS_PARAMETERS) {
+            reject_spec("too many filesystem parameters");
+        }
+        struct fs_parameter *parameter = &entry->parameters[entry->parameter_count++];
+        parameter->kind = read_u32(reader);
+        uint32_t key_length = read_u32(reader);
+        uint32_t value_length = read_u32(reader);
+        parameter->key = read_string(reader, key_length, false);
+        parameter->value = read_string(reader, value_length, true);
+        if ((parameter->kind != MS_FS_PARAM_FLAG && parameter->kind != MS_FS_PARAM_STRING) ||
+            !valid_fs_key(parameter->key) ||
+            (parameter->kind == MS_FS_PARAM_FLAG && parameter->value[0] != '\0')) {
+            reject_spec("invalid filesystem parameter");
+        }
+    }
+    if (entry->type < MS_MOUNT_TMPFS || entry->type > MS_MOUNT_FILESYSTEM ||
         (entry->flags & ~(uint32_t)(MS_MOUNT_READONLY | MS_MOUNT_NOSUID | MS_MOUNT_NODEV |
                                     MS_MOUNT_NOEXEC | MS_MOUNT_RECURSIVE)) != 0 ||
-        entry->mode > 07777U || !valid_absolute_path(entry->target) ||
-        strcmp(entry->target, "/") == 0) {
+        entry->mode > 07777U || !valid_absolute_path(entry->target) || (!root_mount && strcmp(entry->target, "/") == 0) ||
+        (root_mount && strcmp(entry->target, "/") != 0)) {
         reject_spec("invalid mount");
     }
     bool needs_source = entry->type == MS_MOUNT_BIND || entry->type == MS_MOUNT_SYMLINK;
-    if (needs_source != (entry->source[0] != '\0') ||
+    if (entry->type == MS_MOUNT_FILESYSTEM) {
+        if ((entry->flags & MS_MOUNT_RECURSIVE) != 0 || entry->mode != 0 || entry->size != 0 ||
+            !valid_fs_type(entry->fs_type)) {
+            reject_spec("invalid filesystem mount");
+        }
+    } else if (entry->fs_type[0] != '\0' || entry->parameter_count != 0 || needs_source != (entry->source[0] != '\0') ||
         (entry->type == MS_MOUNT_BIND && !valid_absolute_path(entry->source))) {
         reject_spec("invalid mount source");
     }
     if ((entry->type == MS_MOUNT_TMPFS || entry->type == MS_MOUNT_DEVICES) &&
         (entry->size == 0 || entry->size > (UINT64_C(1) << 40))) {
         reject_spec("invalid tmpfs size");
+    }
+}
+
+static void read_mount(struct reader *reader)
+{
+    if (spec.mount_count == MAX_MOUNTS) {
+        reject_spec("too many mounts");
+    }
+    read_mount_entry(reader, &spec.mounts[spec.mount_count++], false);
+}
+
+static void read_file_operation(struct reader *reader)
+{
+    if (spec.operation_count == MAX_FILE_OPERATIONS) {
+        reject_spec("too many file operations");
+    }
+    struct file_operation *operation = &spec.operations[spec.operation_count++];
+    operation->kind = read_u32(reader);
+    operation->directory = read_u32(reader);
+    operation->second_directory = read_u32(reader);
+    operation->first = read_u32(reader);
+    operation->second = read_u32(reader);
+    operation->third = read_u32(reader);
+    operation->fourth = read_u32(reader);
+    uint32_t path_length = read_u32(reader);
+    uint32_t second_path_length = read_u32(reader);
+    uint32_t value_length = read_u32(reader);
+    if (read_u32(reader) != 0U || read_u32(reader) != 0U) {
+        reject_spec("invalid file operation");
+    }
+    operation->path = read_string(reader, path_length, false);
+    operation->second_path = read_string(reader, second_path_length, true);
+    operation->value = read_bytes(reader, value_length);
+    operation->value_length = value_length;
+    if (operation->kind < MS_OP_CHOWN || operation->kind > MS_OP_REMOVE_TREE ||
+        operation->directory >= spec.operation_directory_count ||
+        (operation->second_directory != MS_NO_INDEX && operation->second_directory >= spec.operation_directory_count)) {
+        reject_spec("invalid file operation");
+    }
+    bool allow_dot = operation->kind == MS_OP_CLONE_TREE || operation->kind == MS_OP_REMOVE_TREE;
+    if (!valid_relative_path(operation->path, allow_dot)) {
+        reject_spec("invalid file operation path");
+    }
+    switch (operation->kind) {
+    case MS_OP_CHOWN:
+        if (operation->second_directory != MS_NO_INDEX || operation->second_path[0] != '\0' ||
+            operation->value_length != 0) {
+            reject_spec("invalid chown operation");
+        }
+        break;
+    case MS_OP_CHMOD:
+        if (operation->second_directory != MS_NO_INDEX || operation->second_path[0] != '\0' ||
+            operation->value_length != 0 || operation->first > 07777U) {
+            reject_spec("invalid chmod operation");
+        }
+        break;
+    case MS_OP_MKNOD:
+        if (operation->second_directory != MS_NO_INDEX || operation->second_path[0] != '\0' ||
+            operation->value_length != 0 || operation->first < MS_NODE_FIFO || operation->first > MS_NODE_BLOCK ||
+            operation->second > 07777U) {
+            reject_spec("invalid mknod operation");
+        }
+        break;
+    case MS_OP_SETXATTR:
+        if (operation->second_directory != MS_NO_INDEX || operation->second_path[0] == '\0') {
+            reject_spec("invalid setxattr operation");
+        }
+        break;
+    case MS_OP_CLONE_TREE:
+        if (operation->second_directory == MS_NO_INDEX || !valid_relative_path(operation->second_path, false) ||
+            operation->value_length != 0 || (operation->first & ~MS_CLONE_REQUIRE_REFLINK) != 0) {
+            reject_spec("invalid clone operation");
+        }
+        break;
+    default:
+        if (operation->second_directory != MS_NO_INDEX || operation->second_path[0] != '\0' ||
+            operation->value_length != 0) {
+            reject_spec("invalid remove operation");
+        }
+        break;
     }
 }
 
@@ -745,6 +1010,7 @@ static void parse_spec(const uint8_t *payload, size_t length)
     spec.cgroup_fd = MS_NO_INDEX;
     spec.network_fd = MS_NO_INDEX;
     spec.join_fd = MS_NO_INDEX;
+    spec.mode = MS_MODE_PROCESS;
     struct reader message = { .cursor = payload, .remaining = length };
     while (message.remaining > 0) {
         struct ms_record_header header;
@@ -761,6 +1027,12 @@ static void parse_spec(const uint8_t *payload, size_t length)
         message.cursor += header.length;
         message.remaining -= header.length;
         switch (header.tag) {
+        case MS_TAG_MODE:
+            spec.mode = read_u32(&record);
+            if (spec.mode > MS_MODE_FILE_OPERATIONS) {
+                reject_spec("invalid spec mode");
+            }
+            break;
         case MS_TAG_PRIVILEGE:
             spec.has_privilege = true;
             spec.privilege = read_u32(&record);
@@ -846,6 +1118,13 @@ static void parse_spec(const uint8_t *payload, size_t length)
         case MS_TAG_MOUNT:
             read_mount(&record);
             break;
+        case MS_TAG_ROOTFS_MOUNT:
+            if (spec.has_rootfs_mount) {
+                reject_spec("duplicate root filesystem mount");
+            }
+            spec.has_rootfs_mount = true;
+            read_mount_entry(&record, &spec.rootfs_mount, true);
+            break;
         case MS_TAG_CGROUP:
             spec.cgroup_fd = read_u32(&record);
             break;
@@ -887,6 +1166,15 @@ static void parse_spec(const uint8_t *payload, size_t length)
             spec.landlock_ports[spec.landlock_port_count].port = read_u64(&record);
             spec.landlock_port_count++;
             break;
+        case MS_TAG_OPERATION_DIRECTORY:
+            if (spec.operation_directory_count == MAX_FDS) {
+                reject_spec("too many operation directories");
+            }
+            spec.operation_directories[spec.operation_directory_count++] = read_u32(&record);
+            break;
+        case MS_TAG_FILE_OPERATION:
+            read_file_operation(&record);
+            break;
         default:
             reject_spec("unknown record tag");
         }
@@ -924,6 +1212,28 @@ static bool id_is_mapped(const struct id_map *maps, size_t count, uint32_t id)
 static void validate_spec(void)
 {
     set_stage(MS_STAGE_SPEC);
+    if (spec.mode == MS_MODE_FILE_OPERATIONS) {
+        if (spec.executable != NULL || spec.argument_count != 0 || spec.has_seccomp || spec.rootfs != NULL ||
+            spec.has_rootfs_mount || spec.mount_count != 0 || spec.fd_count != 0 || spec.cgroup_fd != MS_NO_INDEX ||
+            spec.join_fd != MS_NO_INDEX || spec.has_landlock || spec.landlock_path_count != 0 ||
+            spec.landlock_port_count != 0 || spec.network_fd != MS_NO_INDEX || spec.has_identity ||
+            spec.capabilities != 0 || spec.capability_flags != 0 || spec.rlimit_count != 0 ||
+            spec.environment_count != 0 || spec.hostname != NULL || spec.has_root_adoption) {
+            reject_spec("file-operation mode accepts only privilege, user maps, group maps, directories, and operations");
+        }
+        if ((spec.namespaces & ~(uint32_t)(MS_NS_USER | MS_NS_MOUNT)) != 0 ||
+            (spec.namespaces & (uint32_t)(MS_NS_USER | MS_NS_MOUNT)) != (uint32_t)(MS_NS_USER | MS_NS_MOUNT)) {
+            reject_spec("file-operation mode requires only user and mount namespaces");
+        }
+        if (spec.uid_map_count == 0 || spec.gid_map_count == 0 || spec.operation_directory_count == 0 ||
+            spec.operation_count == 0) {
+            reject_spec("file-operation mode requires id maps, directories, and operations");
+        }
+        for (size_t index = 0; index < spec.operation_directory_count; index++) {
+            require_index(spec.operation_directories[index], "invalid operation directory descriptor index");
+        }
+        return;
+    }
     if (spec.executable == NULL || spec.argument_count == 0) {
         reject_spec("executable and argv[0] are required");
     }
@@ -939,7 +1249,7 @@ static void validate_spec(void)
     }
     if ((spec.capability_flags & ~MS_CAPABILITIES_AMBIENT) != 0 ||
         (spec.executable_flags & ~MS_EXECUTABLE_PATH_SEARCH) != 0 ||
-        (spec.rootfs_flags & ~MS_ROOTFS_READONLY) != 0 ||
+        (spec.rootfs_flags & ~(uint32_t)(MS_ROOTFS_READONLY | MS_ROOTFS_NOSUID | MS_ROOTFS_NODEV | MS_ROOTFS_NOEXEC)) != 0 ||
         (spec.identity_flags & ~MS_IDENTITY_ALLOW_ROOT) != 0) {
         reject_spec("unknown flags");
     }
@@ -993,15 +1303,15 @@ static void validate_spec(void)
 
     if (is_join_mode()) {
         require_index(spec.join_fd, "invalid join descriptor index");
-        if (spec.cgroup_fd == MS_NO_INDEX || spec.rootfs != NULL || spec.mount_count != 0 ||
+        if (spec.cgroup_fd == MS_NO_INDEX || spec.rootfs != NULL || spec.has_rootfs_mount || spec.mount_count != 0 ||
             spec.uid_map_count != 0 || spec.gid_map_count != 0 || spec.hostname != NULL ||
             spec.has_root_adoption || (spec.barriers & MS_BARRIER_AFTER_NAMESPACES) != 0 ||
             spec.network_mode == MS_NETWORK_JOIN || (spec.network_flags & MS_NETWORK_LOOPBACK_UP) != 0) {
             reject_spec("join mode accepts only process-level settings and a cgroup");
         }
     } else {
-        if (spec.rootfs == NULL || !valid_absolute_path(spec.rootfs)) {
-            reject_spec("an absolute rootfs is required");
+        if ((spec.rootfs == NULL) == !spec.has_rootfs_mount || (spec.rootfs != NULL && !valid_absolute_path(spec.rootfs))) {
+            reject_spec("exactly one absolute rootfs or root filesystem mount is required");
         }
         if ((spec.namespaces & (MS_NS_USER | MS_NS_MOUNT | MS_NS_PID)) !=
             (MS_NS_USER | MS_NS_MOUNT | MS_NS_PID)) {
@@ -1327,6 +1637,17 @@ static void validate_network_descriptor(int descriptor)
     }
 }
 
+static void validate_operation_directory(int descriptor)
+{
+    struct stat status;
+    if (fstat(descriptor, &status) != 0) {
+        fail("inspect operation directory descriptor");
+    }
+    if (!S_ISDIR(status.st_mode)) {
+        reject_fd("operation descriptor is not a directory");
+    }
+}
+
 static int open_device(uint32_t kind, uint32_t access)
 {
     const char *path = kind == MS_FD_NULL ? "/dev/null" : kind == MS_FD_ZERO ? "/dev/zero" : "/dev/full";
@@ -1367,6 +1688,9 @@ static void prepare_descriptors(void)
     }
     if (spec.network_fd != MS_NO_INDEX) {
         validate_network_descriptor(passed_fds[spec.network_fd]);
+    }
+    for (size_t index = 0; index < spec.operation_directory_count; index++) {
+        validate_operation_directory(passed_fds[spec.operation_directories[index]]);
     }
 }
 
@@ -1635,6 +1959,48 @@ static unsigned long mount_flags(uint32_t flags)
     return result;
 }
 
+static uint64_t mount_attributes(uint32_t flags)
+{
+    uint64_t result = 0;
+    if ((flags & MS_MOUNT_READONLY) != 0) result |= MOUNT_ATTR_RDONLY;
+    if ((flags & MS_MOUNT_NOSUID) != 0) result |= MOUNT_ATTR_NOSUID;
+    if ((flags & MS_MOUNT_NODEV) != 0) result |= MOUNT_ATTR_NODEV;
+    if ((flags & MS_MOUNT_NOEXEC) != 0) result |= MOUNT_ATTR_NOEXEC;
+    return result;
+}
+
+static int create_filesystem_mount(const struct mount_entry *entry)
+{
+    int context = (int)syscall(SYS_fsopen, entry->fs_type, FSOPEN_CLOEXEC);
+    if (context < 0) {
+        if (errno == ENOSYS || errno == ENODEV) {
+            fail_with(MS_FAILURE_UNSUPPORTED, errno, "open filesystem context");
+        }
+        fail("open filesystem context");
+    }
+    if (entry->source[0] != '\0' &&
+        syscall(SYS_fsconfig, context, FSCONFIG_SET_STRING, "source", entry->source, 0) != 0) {
+        fail("set filesystem source");
+    }
+    for (size_t index = 0; index < entry->parameter_count; index++) {
+        const struct fs_parameter *parameter = &entry->parameters[index];
+        int command = parameter->kind == MS_FS_PARAM_FLAG ? FSCONFIG_SET_FLAG : FSCONFIG_SET_STRING;
+        const char *value = parameter->kind == MS_FS_PARAM_FLAG ? NULL : parameter->value;
+        if (syscall(SYS_fsconfig, context, command, parameter->key, value, 0) != 0) {
+            fail("set filesystem parameter");
+        }
+    }
+    if (syscall(SYS_fsconfig, context, FSCONFIG_CMD_CREATE, NULL, NULL, 0) != 0) {
+        fail("create filesystem superblock");
+    }
+    int mounted = (int)syscall(SYS_fsmount, context, FSMOUNT_CLOEXEC, mount_attributes(entry->flags));
+    if (mounted < 0) {
+        fail("mount filesystem");
+    }
+    (void)close(context);
+    return mounted;
+}
+
 /*
  * Remounts a bind mount with extra restrictions. Inside a user namespace the
  * kernel locks the flags inherited from the source mount, so they are carried
@@ -1812,6 +2178,16 @@ static void apply_mount(int root, const struct mount_entry *entry)
         }
         break;
     }
+    case MS_MOUNT_FILESYSTEM: {
+        target = ensure_target(root, entry->target, TARGET_DIRECTORY);
+        descriptor_path(target, path, sizeof(path));
+        int mounted = create_filesystem_mount(entry);
+        if (syscall(SYS_move_mount, mounted, "", AT_FDCWD, path, MOVE_MOUNT_F_EMPTY_PATH) != 0) {
+            fail("move filesystem mount");
+        }
+        (void)close(mounted);
+        break;
+    }
     default:
         create_symlink(root, entry);
         return;
@@ -1877,34 +2253,56 @@ static void prepare_root(void)
         fail("make mounts private");
     }
     adopt_root_if_needed();
-    char root_path[PATH_MAX];
-    if (realpath(spec.rootfs, root_path) == NULL) {
-        fail("resolve rootfs");
-    }
-    struct stat status;
-    if (lstat(root_path, &status) != 0 || !S_ISDIR(status.st_mode)) {
-        errno = ENOTDIR;
-        fail("rootfs is not a directory");
-    }
-    if (mount(root_path, root_path, NULL, MS_BIND | MS_REC, NULL) != 0) {
-        fail("bind rootfs");
-    }
-    /*
-     * A lookup of "/" starts at the cached root dentry and never crosses the
-     * bind just stacked on it; ".." at the process root does cross mounts.
-     */
-    const char *open_path = strcmp(root_path, "/") == 0 ? "/.." : root_path;
-    int root = open(open_path, O_PATH | O_DIRECTORY | O_CLOEXEC);
-    if (root < 0) {
-        fail("open rootfs");
+    int root;
+    if (spec.has_rootfs_mount) {
+        int mounted = create_filesystem_mount(&spec.rootfs_mount);
+        char mountpoint[64];
+        int written = snprintf(mountpoint, sizeof(mountpoint), ".mauve-sandbox-root-%ld", (long)getpid());
+        if (written <= 0 || (size_t)written >= sizeof(mountpoint)) {
+            errno = ENAMETOOLONG;
+            fail("root mount point too long");
+        }
+        if (mkdir(mountpoint, 0700) != 0 && errno != EEXIST) {
+            fail("create root mount point");
+        }
+        if (syscall(SYS_move_mount, mounted, "", AT_FDCWD, mountpoint, MOVE_MOUNT_F_EMPTY_PATH) != 0) {
+            fail("move root filesystem mount");
+        }
+        (void)close(mounted);
+        root = open(mountpoint, O_PATH | O_DIRECTORY | O_CLOEXEC);
+        if (root < 0) {
+            fail("open mounted rootfs");
+        }
+    } else {
+        char root_path[PATH_MAX];
+        if (realpath(spec.rootfs, root_path) == NULL) {
+            fail("resolve rootfs");
+        }
+        struct stat status;
+        if (lstat(root_path, &status) != 0 || !S_ISDIR(status.st_mode)) {
+            errno = ENOTDIR;
+            fail("rootfs is not a directory");
+        }
+        if (mount(root_path, root_path, NULL, MS_BIND | MS_REC, NULL) != 0) {
+            fail("bind rootfs");
+        }
+        /*
+         * A lookup of "/" starts at the cached root dentry and never crosses the
+         * bind just stacked on it; ".." at the process root does cross mounts.
+         */
+        const char *open_path = strcmp(root_path, "/") == 0 ? "/.." : root_path;
+        root = open(open_path, O_PATH | O_DIRECTORY | O_CLOEXEC);
+        if (root < 0) {
+            fail("open rootfs");
+        }
     }
 
     report_stage(MS_STAGE_MOUNTS);
     for (size_t index = 0; index < spec.mount_count; index++) {
         apply_mount(root, &spec.mounts[index]);
     }
-    if ((spec.rootfs_flags & MS_ROOTFS_READONLY) != 0) {
-        restrict_bind_mount(root, MS_RDONLY);
+    if (!spec.has_rootfs_mount && spec.rootfs_flags != 0) {
+        restrict_bind_mount(root, mount_flags(spec.rootfs_flags));
     }
 
     set_stage(MS_STAGE_ROOTFS);
@@ -2378,6 +2776,467 @@ static int exit_code_from_status(int status)
     return LAUNCHER_FAILURE_EXIT;
 }
 
+static void fail_operation(size_t index, const char *message)
+{
+    char detail[MS_MAX_DETAIL_BYTES];
+    (void)snprintf(detail, sizeof(detail), "operation %lu: %s", (unsigned long)index, message);
+    fail_with(MS_FAILURE_FILE_OPERATION, errno == 0 ? EINVAL : errno, detail);
+}
+
+static int open_beneath(int root, const char *path, int flags, bool allow_dot)
+{
+    if (strcmp(path, ".") == 0) {
+        if (!allow_dot) {
+            errno = EINVAL;
+            return -1;
+        }
+        return fcntl(root, F_DUPFD_CLOEXEC, 3);
+    }
+    struct open_how how = {
+        .flags = (uint64_t)(unsigned int)(flags | O_CLOEXEC),
+        .resolve = RESOLVE_BENEATH | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_SYMLINKS
+    };
+    long descriptor;
+    do {
+        descriptor = syscall(SYS_openat2, root, path, &how, sizeof(how));
+    } while (descriptor < 0 && errno == EAGAIN);
+    return (int)descriptor;
+}
+
+static int open_operation_parent(int root, const char *path, char *name, size_t name_size)
+{
+    const char *slash = strrchr(path, '/');
+    if (slash == NULL) {
+        size_t length = strlen(path);
+        if (length + 1U > name_size) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        memcpy(name, path, length + 1U);
+        return fcntl(root, F_DUPFD_CLOEXEC, 3);
+    }
+    size_t parent_length = (size_t)(slash - path);
+    size_t name_length = strlen(slash + 1);
+    if (parent_length >= MAX_STRING || name_length + 1U > name_size) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    char parent_path[MAX_STRING + 1U];
+    memcpy(parent_path, path, parent_length);
+    parent_path[parent_length] = '\0';
+    memcpy(name, slash + 1, name_length + 1U);
+    return open_beneath(root, parent_path, O_PATH | O_DIRECTORY, false);
+}
+
+static void proc_fd_path(int descriptor, const char *name, char *buffer, size_t size)
+{
+    int count = name == NULL ? snprintf(buffer, size, "/proc/self/fd/%d", descriptor)
+                             : snprintf(buffer, size, "/proc/self/fd/%d/%s", descriptor, name);
+    if (count <= 0 || (size_t)count >= size) {
+        errno = ENAMETOOLONG;
+        fail("operation path too long");
+    }
+}
+
+static void copy_file_data(int source, int destination, bool require_reflink)
+{
+    if (ioctl(destination, FICLONE, source) == 0) {
+        return;
+    }
+    if (require_reflink) {
+        fail("clone reflink");
+    }
+    char buffer[65536];
+    for (;;) {
+        ssize_t copied = (ssize_t)syscall(SYS_copy_file_range, source, NULL, destination, NULL, (size_t)sizeof(buffer), 0U);
+        if (copied < 0 && errno == EINTR) {
+            continue;
+        }
+        if (copied > 0) {
+            continue;
+        }
+        if (copied == 0) {
+            return;
+        }
+        if (errno != EXDEV && errno != EINVAL && errno != ENOSYS && errno != EOPNOTSUPP) {
+            fail("copy file range");
+        }
+        break;
+    }
+    if (lseek(source, 0, SEEK_SET) < 0 || lseek(destination, 0, SEEK_SET) < 0) {
+        fail("rewind file copy");
+    }
+    for (;;) {
+        ssize_t read_count = read(source, buffer, sizeof(buffer));
+        if (read_count < 0 && errno == EINTR) {
+            continue;
+        }
+        if (read_count < 0) {
+            fail("read clone source");
+        }
+        if (read_count == 0) {
+            break;
+        }
+        size_t remaining = (size_t)read_count;
+        const char *cursor = buffer;
+        while (remaining > 0) {
+            ssize_t written = write(destination, cursor, remaining);
+            if (written < 0 && errno == EINTR) {
+                continue;
+            }
+            if (written <= 0) {
+                fail("write clone destination");
+            }
+            cursor += written;
+            remaining -= (size_t)written;
+        }
+    }
+}
+
+static void copy_xattrs_path(const char *source, const char *destination)
+{
+    char names[65536];
+    ssize_t name_length = llistxattr(source, names, sizeof(names));
+    if (name_length < 0) {
+        if (errno == ENOTSUP) {
+            return;
+        }
+        fail("list clone xattrs");
+    }
+    for (char *name = names; name < names + name_length; name += strlen(name) + 1U) {
+        char value[65536];
+        ssize_t value_length = lgetxattr(source, name, value, sizeof(value));
+        if (value_length < 0) {
+            if (errno == ENOTSUP || errno == EPERM) {
+                continue;
+            }
+            fail("read clone xattr");
+        }
+        if (lsetxattr(destination, name, value, (size_t)value_length, 0) != 0) {
+            if ((errno == ENOTSUP || errno == EPERM) && strcmp(name, "security.selinux") == 0) {
+                continue;
+            }
+            fail("write clone xattr");
+        }
+    }
+}
+
+struct hardlink_entry {
+    dev_t device;
+    ino_t inode;
+    char path[PATH_MAX];
+};
+
+static struct hardlink_entry hardlinks[MAX_HARDLINKS];
+static size_t hardlink_count;
+
+static const char *remember_hardlink(dev_t device, ino_t inode, const char *path)
+{
+    for (size_t index = 0; index < hardlink_count; index++) {
+        if (hardlinks[index].device == device && hardlinks[index].inode == inode) {
+            return hardlinks[index].path;
+        }
+    }
+    if (hardlink_count == MAX_HARDLINKS) {
+        errno = EOVERFLOW;
+        fail("hardlink map too large");
+    }
+    hardlinks[hardlink_count].device = device;
+    hardlinks[hardlink_count].inode = inode;
+    size_t length = strlen(path);
+    if (length >= sizeof(hardlinks[hardlink_count].path)) {
+        errno = ENAMETOOLONG;
+        fail("hardlink path too long");
+    }
+    memcpy(hardlinks[hardlink_count].path, path, length + 1U);
+    hardlink_count++;
+    return NULL;
+}
+
+static void clone_node(int source_parent, const char *source_name, int destination_parent, const char *destination_name, bool require_reflink, unsigned int depth)
+{
+    if (depth > MAX_TREE_DEPTH) {
+        errno = ELOOP;
+        fail("clone tree depth exceeded");
+    }
+    struct stat status;
+    if (fstatat(source_parent, source_name, &status, AT_SYMLINK_NOFOLLOW) != 0) {
+        fail("inspect clone source");
+    }
+    char source_path[PATH_MAX];
+    char destination_path[PATH_MAX];
+    proc_fd_path(source_parent, source_name, source_path, sizeof(source_path));
+    proc_fd_path(destination_parent, destination_name, destination_path, sizeof(destination_path));
+    if (S_ISDIR(status.st_mode)) {
+        if (mkdirat(destination_parent, destination_name, status.st_mode & 07777U) != 0) {
+            fail("create clone directory");
+        }
+        int source_dir = openat(source_parent, source_name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+        int destination_dir = openat(destination_parent, destination_name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+        if (source_dir < 0 || destination_dir < 0) {
+            fail("open clone directory");
+        }
+        DIR *stream = fdopendir(source_dir);
+        if (stream == NULL) {
+            fail("read clone directory");
+        }
+        source_dir = -1;
+        for (;;) {
+            errno = 0;
+            struct dirent *entry = readdir(stream);
+            if (entry == NULL) {
+                if (errno != 0) {
+                    fail("read clone directory entry");
+                }
+                break;
+            }
+            if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
+                clone_node(dirfd(stream), entry->d_name, destination_dir, entry->d_name, require_reflink, depth + 1U);
+            }
+        }
+        (void)closedir(stream);
+        copy_xattrs_path(source_path, destination_path);
+        if (fchownat(destination_parent, destination_name, status.st_uid, status.st_gid, AT_SYMLINK_NOFOLLOW) != 0 ||
+            fchmodat(destination_parent, destination_name, status.st_mode & 07777U, 0) != 0) {
+            fail("set clone directory metadata");
+        }
+        struct timespec times[2] = { status.st_atim, status.st_mtim };
+        if (utimensat(destination_parent, destination_name, times, AT_SYMLINK_NOFOLLOW) != 0) {
+            fail("set clone directory times");
+        }
+        (void)close(destination_dir);
+        return;
+    }
+    if (S_ISREG(status.st_mode)) {
+        if (status.st_nlink > 1U) {
+            const char *existing = remember_hardlink(status.st_dev, status.st_ino, destination_path);
+            if (existing != NULL) {
+                if (linkat(AT_FDCWD, existing, destination_parent, destination_name, 0) != 0) {
+                    fail("create clone hardlink");
+                }
+                return;
+            }
+        }
+        int source = openat(source_parent, source_name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        int destination = openat(destination_parent, destination_name, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, status.st_mode & 07777U);
+        if (source < 0 || destination < 0) {
+            fail("open clone file");
+        }
+        copy_file_data(source, destination, require_reflink);
+        (void)close(source);
+        (void)close(destination);
+    } else if (S_ISLNK(status.st_mode)) {
+        char target[MAX_STRING + 1U];
+        ssize_t length = readlinkat(source_parent, source_name, target, sizeof(target) - 1U);
+        if (length < 0) {
+            fail("read clone symlink");
+        }
+        target[length] = '\0';
+        if (symlinkat(target, destination_parent, destination_name) != 0) {
+            fail("create clone symlink");
+        }
+    } else if (S_ISFIFO(status.st_mode) || S_ISCHR(status.st_mode) || S_ISBLK(status.st_mode)) {
+        if (mknodat(destination_parent, destination_name, status.st_mode, status.st_rdev) != 0) {
+            fail("create clone node");
+        }
+    } else if (S_ISSOCK(status.st_mode)) {
+        return;
+    } else {
+        errno = EINVAL;
+        fail("unsupported clone node");
+    }
+    copy_xattrs_path(source_path, destination_path);
+    if (fchownat(destination_parent, destination_name, status.st_uid, status.st_gid, AT_SYMLINK_NOFOLLOW) != 0) {
+        fail("set clone owner");
+    }
+    if (!S_ISLNK(status.st_mode) && fchmodat(destination_parent, destination_name, status.st_mode & 07777U, 0) != 0) {
+        fail("set clone mode");
+    }
+    struct timespec times[2] = { status.st_atim, status.st_mtim };
+    if (utimensat(destination_parent, destination_name, times, AT_SYMLINK_NOFOLLOW) != 0) {
+        fail("set clone times");
+    }
+}
+
+static void remove_tree_at(int parent, const char *name, unsigned int depth)
+{
+    if (depth > MAX_TREE_DEPTH) {
+        errno = ELOOP;
+        fail("remove tree depth exceeded");
+    }
+    struct stat status;
+    if (fstatat(parent, name, &status, AT_SYMLINK_NOFOLLOW) != 0) {
+        if (errno == ENOENT) {
+            return;
+        }
+        fail("inspect remove path");
+    }
+    if (S_ISDIR(status.st_mode)) {
+        int directory = openat(parent, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+        if (directory < 0) {
+            fail("open remove directory");
+        }
+        DIR *stream = fdopendir(directory);
+        if (stream == NULL) {
+            fail("read remove directory");
+        }
+        directory = -1;
+        for (;;) {
+            errno = 0;
+            struct dirent *entry = readdir(stream);
+            if (entry == NULL) {
+                if (errno != 0) {
+                    fail("read remove directory entry");
+                }
+                break;
+            }
+            if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
+                remove_tree_at(dirfd(stream), entry->d_name, depth + 1U);
+            }
+        }
+        (void)closedir(stream);
+        if (unlinkat(parent, name, AT_REMOVEDIR) != 0 && errno != ENOENT) {
+            fail("remove directory");
+        }
+    } else if (unlinkat(parent, name, 0) != 0 && errno != ENOENT) {
+        fail("remove path");
+    }
+}
+
+static void perform_operation(size_t index)
+{
+    const struct file_operation *operation = &spec.operations[index];
+    int directory = passed_fds[spec.operation_directories[operation->directory]];
+    char name[NAME_MAX + 1U];
+    int parent = open_operation_parent(directory, operation->path, name, sizeof(name));
+    if (parent < 0) {
+        fail_operation(index, "resolve operation parent");
+    }
+    switch (operation->kind) {
+    case MS_OP_CHOWN:
+        if (fchownat(parent, name, operation->first, operation->second, AT_SYMLINK_NOFOLLOW) != 0) {
+            fail_operation(index, "change owner");
+        }
+        break;
+    case MS_OP_CHMOD: {
+        int target = openat(parent, name, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+        if (target < 0 || fchmod(target, operation->first) != 0) {
+            fail_operation(index, "change mode");
+        }
+        (void)close(target);
+        break;
+    }
+    case MS_OP_MKNOD: {
+        mode_t type = operation->first == MS_NODE_FIFO ? S_IFIFO : operation->first == MS_NODE_CHAR ? S_IFCHR : S_IFBLK;
+        if (mknodat(parent, name, type | (operation->second & 07777U), makedev(operation->third, operation->fourth)) != 0) {
+            fail_operation(index, "make node");
+        }
+        break;
+    }
+    case MS_OP_SETXATTR: {
+        int target = openat(parent, name, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW);
+        if (target < 0 || fsetxattr(target, operation->second_path, operation->value, operation->value_length, 0) != 0) {
+            fail_operation(index, "set extended attribute");
+        }
+        (void)close(target);
+        break;
+    }
+    case MS_OP_CLONE_TREE: {
+        int destination_directory = passed_fds[spec.operation_directories[operation->second_directory]];
+        char destination_name[NAME_MAX + 1U];
+        int destination_parent = open_operation_parent(destination_directory, operation->second_path, destination_name, sizeof(destination_name));
+        if (destination_parent < 0) {
+            fail_operation(index, "resolve clone destination");
+        }
+        hardlink_count = 0;
+        clone_node(parent, name, destination_parent, destination_name, (operation->first & MS_CLONE_REQUIRE_REFLINK) != 0, 0);
+        (void)close(destination_parent);
+        break;
+    }
+    default:
+        if (strcmp(operation->path, ".") == 0) {
+            errno = EINVAL;
+            fail_operation(index, "refuse to remove operation root");
+        }
+        remove_tree_at(parent, name, 0);
+        break;
+    }
+    (void)close(parent);
+}
+
+static _Noreturn void run_file_operations_child(int namespace_write, int mapping_read)
+{
+    report_stage(MS_STAGE_NAMESPACES);
+    if (unshare(CLONE_NEWUSER | CLONE_NEWNS) != 0) {
+        fail("create file-operation namespaces");
+    }
+    const char token = 'n';
+    write_all(namespace_write, &token, 1, "report namespaces");
+    (void)close(namespace_write);
+    char acknowledged;
+    ssize_t count;
+    do {
+        count = read(mapping_read, &acknowledged, sizeof(acknowledged));
+    } while (count < 0 && errno == EINTR);
+    (void)close(mapping_read);
+    if (count != (ssize_t)sizeof(acknowledged)) {
+        errno = EPERM;
+        fail("user namespace mapping was not installed");
+    }
+    if (mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL) != 0) {
+        fail("make operation mounts private");
+    }
+    if (setresgid(0, 0, 0) != 0 || setresuid(0, 0, 0) != 0) {
+        fail("switch to operation root");
+    }
+    report_stage(MS_STAGE_FILE_OPERATIONS);
+    for (size_t index = 0; index < spec.operation_count; index++) {
+        perform_operation(index);
+    }
+    uint32_t completed = (uint32_t)spec.operation_count;
+    (void)send_message(MS_MSG_OPERATIONS_DONE, &completed, sizeof(completed), NULL, 0, NULL, 0);
+    _exit(0);
+}
+
+static _Noreturn void run_file_operations(void)
+{
+    check_namespace_support();
+    int namespace_pipe[2];
+    int mapping_pipe[2];
+    make_pipe(namespace_pipe);
+    make_pipe(mapping_pipe);
+    pid_t worker = fork();
+    if (worker < 0) {
+        fail("fork file-operation worker");
+    }
+    if (worker == 0) {
+        (void)close(namespace_pipe[0]);
+        (void)close(mapping_pipe[1]);
+        run_file_operations_child(namespace_pipe[1], mapping_pipe[0]);
+    }
+    (void)close(namespace_pipe[1]);
+    (void)close(mapping_pipe[0]);
+    char token;
+    ssize_t count;
+    do {
+        count = read(namespace_pipe[0], &token, sizeof(token));
+    } while (count < 0 && errno == EINTR);
+    (void)close(namespace_pipe[0]);
+    if (count == (ssize_t)sizeof(token)) {
+        map_user_namespace(worker);
+        token = 'm';
+        write_all(mapping_pipe[1], &token, 1, "acknowledge id maps");
+    }
+    (void)close(mapping_pipe[1]);
+    int status = 0;
+    while (waitpid(worker, &status, 0) < 0) {
+        if (errno != EINTR) {
+            fail("wait for file-operation worker");
+        }
+    }
+    _exit(exit_code_from_status(status));
+}
+
 static void make_pipe(int descriptors[2])
 {
     if (pipe2(descriptors, O_CLOEXEC) != 0) {
@@ -2693,6 +3552,15 @@ int main(int argc, char **argv)
     }
     parse_spec(payload, length);
     validate_spec();
+    if (spec.mode == MS_MODE_FILE_OPERATIONS && export_format != NULL) {
+        reject_spec("file-operation mode cannot export seccomp");
+    }
+    if (spec.mode == MS_MODE_FILE_OPERATIONS) {
+        report_stage(MS_STAGE_SPEC);
+        check_privilege();
+        prepare_descriptors();
+        run_file_operations();
+    }
     build_filters();
     if (export_format != NULL) {
         export_filters(export_format);

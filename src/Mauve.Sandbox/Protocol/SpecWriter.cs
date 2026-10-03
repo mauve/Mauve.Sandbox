@@ -37,7 +37,7 @@ internal sealed class SpecWriter
                 SandboxFailureCategory.Spec,
                 SandboxStage.Spec,
                 0,
-                "the serialized specification exceeds 64 KiB");
+                "the serialized specification exceeds 256 KiB");
         }
 
         if (passed.Count > LauncherProtocol.MaximumPassedDescriptors)
@@ -85,6 +85,62 @@ internal sealed class SpecWriter
     }
 
     private static uint MountFlags(SandboxMountOptions options) => (uint)options & 0x1F;
+
+    private static uint RootFileSystemFlags(SandboxMountOptions options) =>
+        (uint)options & (LauncherProtocol.RootFileSystemReadOnly |
+            LauncherProtocol.RootFileSystemNoSetUid |
+            LauncherProtocol.RootFileSystemNoDevices |
+            LauncherProtocol.RootFileSystemNoExecute);
+
+    public static byte[] Write(SandboxFileOperationBatch batch, List<SafeHandle> passed)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        var writer = new SpecWriter(passed);
+        writer.U32Record(SpecTag.Mode, (uint)SpecMode.FileOperations);
+        writer.U32Record(SpecTag.Privilege, (uint)batch.Privilege);
+        writer.U32Record(SpecTag.Namespaces, (uint)(SandboxNamespaces.User | SandboxNamespaces.Mount));
+        foreach (var map in batch.UserIdMaps)
+        {
+            writer.IdMap(SpecTag.UserIdMap, map);
+        }
+
+        foreach (var map in batch.GroupIdMaps)
+        {
+            writer.IdMap(SpecTag.GroupIdMap, map);
+        }
+
+        foreach (var directory in batch.Directories)
+        {
+            writer.U32Record(SpecTag.OperationDirectory, writer.Pass(directory));
+        }
+
+        foreach (var operation in batch.Operations)
+        {
+            writer.WriteOperation(operation);
+        }
+
+        if (writer._buffer.WrittenCount > LauncherProtocol.MaximumSpecBytes)
+        {
+            throw new SandboxException(
+                SandboxErrorCodes.SpecRejected,
+                SandboxFailureCategory.Spec,
+                SandboxStage.Spec,
+                0,
+                "the serialized specification exceeds 256 KiB");
+        }
+
+        if (passed.Count > LauncherProtocol.MaximumPassedDescriptors)
+        {
+            throw new SandboxException(
+                SandboxErrorCodes.SpecRejected,
+                SandboxFailureCategory.Spec,
+                SandboxStage.Spec,
+                0,
+                "the specification passes more than 64 descriptors");
+        }
+
+        return writer._buffer.WrittenSpan.ToArray();
+    }
 
     private void WriteSpec(SandboxSpec spec, SandboxBarrier[] barriers, IReadOnlyDictionary<int, SafeHandle> pipeEnds, SafeHandle? managedCgroup)
     {
@@ -156,7 +212,12 @@ internal sealed class SpecWriter
 
         if (spec.RootFileSystem is not null)
         {
-            FlaggedStringRecord(SpecTag.RootFileSystem, spec.ReadOnlyRoot ? LauncherProtocol.RootFileSystemReadOnly : 0, spec.RootFileSystem);
+            FlaggedStringRecord(SpecTag.RootFileSystem, RootFileSystemFlags(spec.RootFileSystemOptions), spec.RootFileSystem);
+        }
+
+        if (spec.RootFileSystemMount is not null)
+        {
+            WriteMount(spec.RootFileSystemMount, SpecTag.RootFileSystemMount);
         }
 
         if (spec.RootAdoption is { } adoption)
@@ -166,7 +227,7 @@ internal sealed class SpecWriter
 
         foreach (var mount in spec.Mounts)
         {
-            WriteMount(mount);
+            WriteMount(mount, SpecTag.Mount);
         }
 
         if ((managedCgroup ?? spec.Cgroup) is { } cgroup)
@@ -199,19 +260,73 @@ internal sealed class SpecWriter
         }
     }
 
-    private void WriteMount(SandboxMount mount)
+    private void WriteMount(SandboxMount mount, SpecTag tag)
     {
         var target = Encoding.UTF8.GetBytes(mount.Target);
         var source = Encoding.UTF8.GetBytes(mount.Source);
-        Record(SpecTag.Mount, 24 + target.Length + source.Length, span =>
+        var fileSystem = Encoding.UTF8.GetBytes(mount.FileSystemType);
+        var parameterLength = 0;
+        foreach (var parameter in mount.Parameters)
+        {
+            parameterLength += 12 + Encoding.UTF8.GetByteCount(parameter.Key) + Encoding.UTF8.GetByteCount(parameter.Value ?? string.Empty);
+        }
+
+        Record(tag, 32 + target.Length + source.Length + fileSystem.Length + parameterLength, span =>
         {
             Put(span, 0, (uint)mount.Type);
             Put(span, 4, MountFlags(mount.Options));
             Put(span, 8, mount.Mode);
             Put(span, 12, (uint)target.Length);
             Put(span, 16, mount.Size);
-            target.CopyTo(span[24..]);
-            source.CopyTo(span[(24 + target.Length)..]);
+            Put(span, 24, (uint)source.Length);
+            Put(span, 28, (uint)fileSystem.Length);
+            var offset = 32;
+            target.CopyTo(span[offset..]);
+            offset += target.Length;
+            source.CopyTo(span[offset..]);
+            offset += source.Length;
+            fileSystem.CopyTo(span[offset..]);
+            offset += fileSystem.Length;
+            foreach (var parameter in mount.Parameters)
+            {
+                var key = Encoding.UTF8.GetBytes(parameter.Key);
+                var value = Encoding.UTF8.GetBytes(parameter.Value ?? string.Empty);
+                Put(span, offset, parameter.IsFlag ? (uint)FileSystemParameterKind.Flag : (uint)FileSystemParameterKind.String);
+                Put(span, offset + 4, (uint)key.Length);
+                Put(span, offset + 8, (uint)value.Length);
+                offset += 12;
+                key.CopyTo(span[offset..]);
+                offset += key.Length;
+                value.CopyTo(span[offset..]);
+                offset += value.Length;
+            }
+        });
+    }
+
+    private void WriteOperation(SandboxFileOperation operation)
+    {
+        var path = Encoding.UTF8.GetBytes(operation.Path);
+        var secondPath = Encoding.UTF8.GetBytes(operation.SecondPath);
+        Record(SpecTag.FileOperation, 48 + path.Length + secondPath.Length + operation.Value.Length, span =>
+        {
+            Put(span, 0, (uint)operation.Kind);
+            Put(span, 4, checked((uint)operation.Directory));
+            Put(span, 8, operation.SecondDirectory < 0 ? LauncherProtocol.NoIndex : checked((uint)operation.SecondDirectory));
+            Put(span, 12, operation.First);
+            Put(span, 16, operation.Second);
+            Put(span, 20, operation.Third);
+            Put(span, 24, operation.Fourth);
+            Put(span, 28, (uint)path.Length);
+            Put(span, 32, (uint)secondPath.Length);
+            Put(span, 36, (uint)operation.Value.Length);
+            Put(span, 40, 0U);
+            Put(span, 44, 0U);
+            var offset = 48;
+            path.CopyTo(span[offset..]);
+            offset += path.Length;
+            secondPath.CopyTo(span[offset..]);
+            offset += secondPath.Length;
+            operation.Value.CopyTo(span[offset..]);
         });
     }
 

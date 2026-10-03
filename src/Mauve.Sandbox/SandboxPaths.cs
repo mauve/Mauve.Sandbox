@@ -92,4 +92,79 @@ internal static class SandboxPaths
 
         return true;
     }
+
+    public static void RequireFileSystemType(string? value, string parameter)
+    {
+        RequireString(value, parameter, allowEmpty: false);
+        var required = value!;
+        if (required.Length > 64 || !AllMatch(required, static character =>
+                (character >= 'a' && character <= 'z') || char.IsAsciiDigit(character) || character is '.' or '_' or '-'))
+        {
+            throw new ArgumentException("Filesystem types must match [a-z0-9._-]{1,64}.", parameter);
+        }
+    }
+
+    public static void RequireFileSystemKey(string? value, string parameter)
+    {
+        RequireString(value, parameter, allowEmpty: false);
+        var required = value!;
+        if (required.Length > 64 || !AllMatch(required, static character =>
+                (character >= 'a' && character <= 'z') || char.IsAsciiDigit(character) || character is '.' or '_' or '+' or '-'))
+        {
+            throw new ArgumentException("Filesystem parameter keys must match [a-z0-9._+-]{1,64}.", parameter);
+        }
+    }
+
+    public static void RequireRelativePath(string? path, string parameter, bool allowDot)
+    {
+        RequireString(path, parameter, allowEmpty: false);
+        if (!IsRelativeNormalized(path, allowDot))
+        {
+            throw new ArgumentException(
+                "The path must be relative and normalized (no leading '/', empty, '.', or '..' components).",
+                parameter);
+        }
+    }
+
+    public static bool IsRelativeNormalized(string? path, bool allowDot)
+    {
+        if (string.IsNullOrEmpty(path) || path[0] == '/')
+        {
+            return false;
+        }
+
+        if (path == ".")
+        {
+            return allowDot;
+        }
+
+        if (path[^1] == '/')
+        {
+            return false;
+        }
+
+        foreach (var range in path.AsSpan().Split('/'))
+        {
+            var component = path.AsSpan()[range];
+            if (component.Length == 0 || component.Length > NameMaximum || component is "." or "..")
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool AllMatch(ReadOnlySpan<char> value, Func<char, bool> predicate)
+    {
+        foreach (var character in value)
+        {
+            if (!predicate(character))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

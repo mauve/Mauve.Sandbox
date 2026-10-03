@@ -168,6 +168,65 @@ public sealed class SandboxBuilderTests
     [FeatureFact("FEAT-20", "FEAT-20-005")]
     public void Mounts_cannot_target_the_root() => _ = Assert.ThrowsAny<ArgumentException>(() => SandboxMount.Tmpfs("/", 4096));
 
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public void Root_file_system_accepts_bind_mount_restrictions()
+    {
+        var spec = SandboxBuilder.Create("/bin/true")
+            .WithRootFileSystem("/", SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+
+        Assert.True(spec.ReadOnlyRoot);
+        Assert.Equal(SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices, spec.RootFileSystemOptions);
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => Valid().WithRootFileSystem("/", SandboxMountOptions.Recursive));
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    public void Filesystem_mounts_validate_type_keys_parameters_and_root_exclusivity()
+    {
+        var mount = SandboxMount.FileSystem(
+            "overlay",
+            "overlay",
+            [SandboxFileSystemParameter.Flag("userxattr"), SandboxFileSystemParameter.String("lowerdir+", "/lower")],
+            "/merged");
+        var spec = SandboxBuilder.Create("/bin/true")
+            .WithRootFileSystemMount("tmpfs", string.Empty, [])
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .AddMount(mount)
+            .Build();
+
+        Assert.Equal("overlay", mount.Source);
+        Assert.Equal("/merged", mount.Target);
+        Assert.NotNull(spec.RootFileSystemMount);
+        Assert.Contains("exactly one", Assert.Throws<SandboxException>(() => Valid().WithRootFileSystemMount("tmpfs", string.Empty, []).Build()).Detail, StringComparison.Ordinal);
+        _ = Assert.ThrowsAny<ArgumentException>(() => SandboxMount.FileSystem("Overlay", string.Empty, [], "/merged"));
+        _ = Assert.ThrowsAny<ArgumentException>(() => SandboxFileSystemParameter.Flag("lowerdir/"));
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-018")]
+    public void File_operation_batches_validate_directories_paths_and_operations()
+    {
+        using var directory = new SafeFileHandle(0, ownsHandle: false);
+        var builder = SandboxFileOperationBatch.Create();
+        var root = builder.AddDirectory(directory);
+        var batch = builder
+            .WithUserMap(0, LibC.GetEffectiveUserId())
+            .WithGroupMap(0, LibC.GetEffectiveGroupId())
+            .ChangeOwner(root, "file", 0, 0)
+            .ChangeMode(root, "file", 0x1A4)
+            .MakeNode(root, "pipe", SandboxNodeType.Fifo, 0x1A4, 0, 0)
+            .SetExtendedAttribute(root, "file", "user.test", [1, 2, 3])
+            .CloneTree(root, ".", root, "clone", SandboxCloneOptions.None)
+            .RemoveTree(root, "clone")
+            .Build();
+
+        Assert.Equal(6, batch.Operations.Count);
+        var invalid = SandboxFileOperationBatch.Create();
+        _ = invalid.AddDirectory(directory);
+        _ = Assert.ThrowsAny<ArgumentException>(() => invalid.ChangeMode(0, "../escape", 0));
+        _ = Assert.Throws<SandboxException>(() => SandboxFileOperationBatch.Create().Build());
+    }
+
     [FeatureFact("FEAT-20", "FEAT-20-009")]
     public void Join_mode_rejects_create_only_settings()
     {

@@ -41,11 +41,26 @@ public sealed class ProtocolTests
         Assert.Equal(1U, SpecRecords.U32(mount));
         Assert.Equal(4U, SpecRecords.U32(mount, 12));
         Assert.Equal(1UL << 20, SpecRecords.U64(mount, 16));
-        Assert.Equal("/tmp", Encoding.UTF8.GetString(mount, 24, 4));
+        Assert.Equal("/tmp", Encoding.UTF8.GetString(mount, 32, 4));
 
         var limit = SpecRecords.Single(records, (ushort)SpecTag.ResourceLimit);
         Assert.Equal(64UL, SpecRecords.U64(limit, 8));
         Assert.Equal(128UL, SpecRecords.U64(limit, 16));
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public void Root_file_system_options_serialize_as_rootfs_flags()
+    {
+        var spec = SandboxBuilder.Create("/bin/true")
+            .WithRootFileSystem("/", SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+
+        var records = SpecRecords.Read(SpecWriter.Write(spec, [], new Dictionary<int, SafeHandle>(), []));
+        var root = SpecRecords.Single(records, (ushort)SpecTag.RootFileSystem);
+
+        Assert.Equal(LauncherProtocol.RootFileSystemReadOnly | LauncherProtocol.RootFileSystemNoSetUid | LauncherProtocol.RootFileSystemNoDevices, SpecRecords.U32(root));
+        Assert.Equal("/", SpecRecords.Text(root, 4));
     }
 
     [FeatureFact("FEAT-20", "FEAT-20-006")]
@@ -76,6 +91,55 @@ public sealed class ProtocolTests
         Assert.Equal((uint)DescriptorKind.Close, SpecRecords.U32(descriptors[2], 4));
         Assert.Equal(LauncherProtocol.NoIndex, SpecRecords.U32(descriptors[2], 8));
         Assert.Equal(0U, SpecRecords.U32(descriptors[2], 12));
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    public void Filesystem_mounts_serialize_parameters_in_order()
+    {
+        var spec = SandboxBuilder.Create("/bin/true")
+            .WithRootFileSystemMount(
+                "overlay",
+                "overlay",
+                [
+                    SandboxFileSystemParameter.String("lowerdir+", "/lower1"),
+                    SandboxFileSystemParameter.String("lowerdir+", "/lower2"),
+                    SandboxFileSystemParameter.Flag("userxattr"),
+                ],
+                SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices | SandboxMountOptions.NoExecute)
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+
+        var records = SpecRecords.Read(SpecWriter.Write(spec, [], new Dictionary<int, SafeHandle>(), []));
+        var root = SpecRecords.Single(records, (ushort)SpecTag.RootFileSystemMount);
+
+        Assert.Equal((uint)MountType.FileSystem, SpecRecords.U32(root));
+        Assert.Equal(14U, SpecRecords.U32(root, 4));
+        Assert.Equal("/", Encoding.UTF8.GetString(root, 32, checked((int)SpecRecords.U32(root, 12))));
+        Assert.Contains("overlay", Encoding.UTF8.GetString(root), StringComparison.Ordinal);
+        Assert.Contains("lowerdir+", Encoding.UTF8.GetString(root), StringComparison.Ordinal);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-018")]
+    public void File_operation_batches_serialize_mode_directories_and_operations()
+    {
+        using var directory = new SafeFileHandle(0, ownsHandle: false);
+        var builder = SandboxFileOperationBatch.Create();
+        var root = builder.AddDirectory(directory);
+        var batch = builder
+            .WithUserMap(0, 1000)
+            .WithGroupMap(0, 1000)
+            .ChangeOwner(root, "file", 0, 0)
+            .Build();
+        var passed = new List<SafeHandle>();
+
+        var records = SpecRecords.Read(SpecWriter.Write(batch, passed));
+
+        Assert.Equal([directory], passed);
+        Assert.Equal((uint)SpecMode.FileOperations, SpecRecords.U32(SpecRecords.Single(records, (ushort)SpecTag.Mode)));
+        Assert.Equal(0U, SpecRecords.U32(SpecRecords.Single(records, (ushort)SpecTag.OperationDirectory)));
+        var operation = SpecRecords.Single(records, (ushort)SpecTag.FileOperation);
+        Assert.Equal((uint)FileOperationKind.ChangeOwner, SpecRecords.U32(operation));
+        Assert.Equal("file", SpecRecords.Text(operation, 48));
     }
 
     [FeatureFact("FEAT-20", "FEAT-20-007")]
@@ -116,7 +180,7 @@ public sealed class ProtocolTests
     public void Oversized_specs_are_rejected_before_spawn()
     {
         var builder = SandboxBuilderTests.Valid();
-        for (var index = 0; index < 20; index++)
+        for (var index = 0; index < 70; index++)
         {
             _ = builder.WithEnvironment($"V{index}", new string('x', 4000));
         }
@@ -134,7 +198,7 @@ public sealed class ProtocolTests
         var badMagic = (byte[])valid.Clone();
         badMagic[0] ^= 1;
         var badVersion = (byte[])valid.Clone();
-        badVersion[4] = 2;
+        badVersion[4] = 3;
         var badLength = Message(MessageType.Stage, new byte[16]);
         BinaryPrimitives.WriteUInt32LittleEndian(badLength.AsSpan(8), 15);
 

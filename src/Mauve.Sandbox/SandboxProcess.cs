@@ -559,6 +559,7 @@ public sealed class SandboxProcess : IAsyncDisposable
                 _state = State.Finished;
                 _ = _supervisedExit.TrySetResult(status);
                 break;
+            case MessageType.OperationsDone:
             case MessageType.Spec:
             case MessageType.Continue:
             case MessageType.Abort:

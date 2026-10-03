@@ -4,7 +4,8 @@
 
 The `Mauve.Sandbox` library and the `mauve-sandbox-launcher` native launcher are
 **PARTIAL**. Launcher verification, the versioned control protocol, builder
-validation, descriptor/stdio exposure, libseccomp policy compilation and export,
+validation, descriptor/stdio exposure, generic new-mount-API filesystem mounts,
+launcher-executed file-operation batches, libseccomp policy compilation and export,
 suspended start, lifecycle hooks, join mode, the diagnostic catalogue, Landlock
 policy validation and encoding, library-managed cgroup validation and usage
 parsing, and eBPF device/egress program generation (checked by a test
@@ -30,7 +31,9 @@ limits, environment, mounts, a caller-owned or library-managed cgroup with
 resource accounting, Landlock filesystem and TCP-port rules, cgroup eBPF device
 and egress policies, a per-descriptor
 exposure policy for any child file descriptor (including stdin, stdout, and
-stderr), a declarative seccomp policy, the lifetime model, and lifecycle hooks.
+stderr), generic filesystem mounts including overlay roots, launcher-executed
+file-operation batches that do not exec workload code, a declarative seccomp
+policy, the lifetime model, and lifecycle hooks.
 Mauve.Fleet supplies its policy values through `FleetSandboxProfile`.
 
 ## Context
@@ -104,14 +107,21 @@ instead of being skipped.
 
 ### FEAT-20-005 - Root filesystem, mounts, and exec reachability
 
-Create mode MUST require an absolute root filesystem. Mounts MUST NOT target
-`/`. A policy whose default action does not allow `execve` MUST contain an
-unconditional `execve` allow rule.
+Create mode MUST require exactly one root filesystem: either an absolute
+caller-visible directory or a generic filesystem mount that becomes the sandbox
+root. A directory root filesystem MAY request read-only, nosuid, nodev, and
+noexec bind-mount restrictions; the launcher MUST apply them to the bound root
+before `pivot_root`. Non-root mounts MUST NOT target `/`. A policy whose default
+action does not allow `execve` MUST contain an unconditional `execve` allow rule.
 
-**Acceptance:** builder tests reject the missing rootfs, root mount targets, and
-a policy that would block the final exec.
+**Acceptance:** builder and protocol tests reject a missing or duplicated rootfs,
+root mount targets for non-root mounts, unsupported rootfs option bits, and a
+policy that would block the final exec. A rootless launcher test observes
+read-only, nosuid, and nodev on the bind-mounted root.
 
-**Security:** mount layout is explicit and cannot replace the sandbox root.
+**Security:** mount layout is explicit, only the dedicated root filesystem mount
+API can replace the sandbox root, and root bind-mount restrictions fail closed
+instead of being silently skipped.
 
 ### FEAT-20-006 - Descriptor and stdio exposure policy
 
@@ -287,6 +297,53 @@ an IPv4-mapped IPv6 address.
 packet, and unconnected ICMP ping sockets are not governed and need seccomp
 socket-family rules and capability reduction.
 
+### FEAT-20-017 - Generic filesystem mounts
+
+`SandboxMount.FileSystem` and `SandboxBuilder.WithRootFileSystemMount` MUST
+encode a bounded Linux new-mount-API mount: filesystem type `[a-z0-9._-]{1,64}`,
+parameter keys `[a-z0-9._+-]{1,64}`, values up to 4096 bytes without NUL, and at
+most 512 ordered parameters. The launcher MUST run `fsopen`, set a non-empty
+source plus each flag/string parameter with `fsconfig`, create and mount the
+superblock, apply read-only/nosuid/nodev/noexec attributes, and `move_mount` the
+result to the target or make it the sandbox root. The serialized spec remains
+bounded at 256 KiB. Kernel `fsopen` ENODEV/ENOSYS MUST fail closed as
+unsupported.
+
+**Acceptance:** protocol tests pin the filesystem mount wire layout and builder
+tests cover validation and root-path exclusivity. The opt-in rootless lane mounts
+an overlay root when the kernel and caller-supplied `userxattr` flag allow it.
+
+**Security:** path-valued parameters are resolved by the kernel in the launcher's
+mount namespace before `pivot_root`; callers must pass only reviewed
+caller-visible host paths.
+
+### FEAT-20-018 - File-operation mode
+
+`SandboxLauncher.RunFileOperationsAsync` MUST run an immutable
+`SandboxFileOperationBatch` in a new user and mount namespace without an
+executable, PID namespace, rootfs, stdio workload descriptors, Landlock or
+seccomp. A batch MUST validate all directory descriptors, id maps, relative paths
+and operation bounds before namespace changes, then perform at most 65,536
+ordered operations as identity-mapped root: `fchownat` without following
+symlinks, chmod on non-symlinks, `mknodat` for FIFO/char/block nodes, xattrs,
+tree clone, and missing-tolerant tree removal. Path resolution MUST use
+`openat2(RESOLVE_BENEATH|RESOLVE_NO_MAGICLINKS|RESOLVE_NO_SYMLINKS)` for parents
+and `*at` syscalls with `AT_SYMLINK_NOFOLLOW` for final components. CloneTree
+MUST preserve file type, mode, uid/gid, times, readable xattrs, hardlinks within
+the cloned tree, symlinks, FIFOs and device nodes, skip sockets, and apply
+directory metadata after children. It MAY skip only SELinux xattrs that fail with
+EPERM/ENOTSUP, and MUST NOT silently drop `security.capability`,
+`trusted.overlay.*`, or `user.overlay.*`.
+
+**Acceptance:** portable tests cover builder and protocol validation. The
+rootless lane changes owner to the mapped self uid, creates a FIFO, sets a
+`user.*` xattr, clones a tree with hardlink/symlink content, and removes a tree.
+The privileged lane covers root identity mapping and privileged device nodes.
+
+**Security:** no untrusted code executes in file-operation mode; the launcher is
+the only code running after namespace creation and performs only enumerated,
+prevalidated operations with unrelated descriptors closed.
+
 ## Metrics Impact
 
 **Instruments:** the `Mauve.Sandbox` meter adds `mauve.sandbox.launches`
@@ -328,14 +385,17 @@ observes positive `mauve.sandbox.cgroup.memory.peak` and
 ## Verification
 
 Portable tests in `tests/Mauve.Sandbox.Tests` cover the builder, protocol,
-diagnostic catalogue, launcher verification, seccomp export, Landlock policy
+diagnostic catalogue, launcher verification, generic filesystem mount encoding,
+file-operation batch validation and encoding, seccomp export, Landlock policy
 encoding, managed-cgroup validation and accounting parsing, and the eBPF
 device and egress programs, which a test interpreter evaluates under the
 verifier's constraints (`BpfInterpreter`). The rootless lane runs with
 `MAUVE_SANDBOX_ROOTLESS_TESTS=1` on a host that permits unprivileged user
-namespaces and includes Landlock enforcement. The privileged lane runs with
+namespaces and includes Landlock enforcement; it also covers rootless
+file-operation batches and overlay root mounts where the host filesystem permits
+them. The privileged lane runs with
 `MAUVE_SANDBOX_PRIVILEGED_TESTS=1` as root on a writable cgroup v2 hierarchy and
-covers managed cgroups and kernel enforcement of the eBPF programs
+covers managed cgroups, privileged file-operation device nodes, and kernel enforcement of the eBPF programs
 (`CgroupTests`). Gated tests declare their lane with
 `FeatureFact(..., Requires = SandboxTestLane.X)`. When the lane's environment
 variable, effective UID, Landlock ABI, or `/bin/bash` requirement is not met,
@@ -359,6 +419,8 @@ flowchart LR
     FLEET["Mauve.Fleet.Kernel<br/>FleetSandboxProfile"] --> SANDBOX["Mauve.Sandbox<br/>SandboxBuilder / SandboxLauncher"]
     SANDBOX -->|"posix_spawn + --control-fd"| LAUNCHER["mauve-sandbox-launcher<br/>(libseccomp 2.6.0 static)"]
     LAUNCHER -->|"Landlock + seccomp, exec"| WORKLOAD["Sandboxed process"]
+    SANDBOX -->|"file-operation batch"| LAUNCHER
+    LAUNCHER -->|"new user+mount ns, no exec"| FILES["Caller-passed directories"]
     SANDBOX -->|"mkdir, limits, bpf(2) attach, usage"| CGROUP["cgroup v2<br/>device + egress eBPF"]
     WORKLOAD -.->|"member of"| CGROUP
     SANDBOX -.->|"no reference"| NOFLEET["Mauve.Fleet* packages"]

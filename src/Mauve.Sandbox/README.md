@@ -44,13 +44,14 @@ separates the generic **mechanism** from the caller's **policy**:
 | Namespaces | user, mount, pid, net, ipc, uts, cgroup, time |
 | Network | isolated (loopback only), join an existing namespace, host |
 | Identity | uid/gid maps, in-sandbox uid/gid, capabilities, ambient raise |
-| File system | new root, ordered tmpfs/bind/proc/devices/symlink mounts, root adoption |
+| File system | path or new-mount-API root, ordered tmpfs/bind/proc/devices/symlink/filesystem mounts, root adoption |
 | Descriptors | any target fd: close, `/dev/null`/`zero`/`full`, caller pipe, inherited handle, parent fd, file opened inside the sandbox |
 | Seccomp | declarative rules compiled by libseccomp: default action, per-syscall actions, argument predicates, user notification, denial logging, PFC/BPF export |
 | Landlock | file-system rules, TCP bind/connect ports, scopes |
 | Cgroups | caller-provided, or library-managed with memory/CPU/pids limits, usage on exit, kill and drain |
 | eBPF | cgroup device allowlist and network egress policy |
 | Lifetime | detached or supervised, suspended start, lifecycle hooks, joining a running sandbox |
+| File operations | launcher-executed chown/chmod/mknod/xattr/clone/remove batches without running workload code |
 
 Unsafe descriptors are rejected unless explicitly overridden: directories,
 `O_PATH`, TTYs, block or character devices other than null/zero/full/random,
@@ -82,7 +83,7 @@ var launcher = new SandboxLauncher(
 
 var spec = SandboxBuilder.Create("/bin/sh", "/bin/sh", "-c", "echo hello")
     .WithPrivilege(SandboxPrivilege.Rootless)
-    .WithRootFileSystem("/", readOnly: true)
+    .WithRootFileSystem("/", SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
     .WithNetwork(SandboxNetwork.Isolated())
     .WithStandardInput(SandboxDescriptor.Null(SandboxDescriptorAccess.Read))
     .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
@@ -119,6 +120,56 @@ var policy = new SeccompPolicy(
 // Review the compiled filter without starting anything.
 var pfc = await launcher.ExportSeccompAsync(policy, SeccompExportFormat.Pfc);
 ```
+
+### Use an overlayfs root with the new mount API
+
+```csharp
+var overlay = new[]
+{
+    SandboxFileSystemParameter.String("lowerdir+", "/srv/layers/base"),
+    SandboxFileSystemParameter.String("lowerdir+", "/srv/layers/app"),
+    SandboxFileSystemParameter.String("upperdir", "/srv/work/upper"),
+    SandboxFileSystemParameter.String("workdir", "/srv/work/work"),
+    SandboxFileSystemParameter.Flag("userxattr"),
+};
+
+var spec = SandboxBuilder.Create("/bin/sh", "/bin/sh", "-c", "cat /proc/self/mountinfo")
+    .WithPrivilege(SandboxPrivilege.Rootless)
+    .WithRootFileSystemMount("overlay", "overlay", overlay)
+    .WithSeccomp(SeccompPolicy.AllowAll)
+    .Build();
+```
+
+Path-valued filesystem parameters are resolved by the kernel in the launcher's
+mount namespace before `pivot_root`, so pass caller-visible host paths.
+
+### Run file operations without executing workload code
+
+```csharp
+using var directory = File.OpenHandle("/srv/tree", FileMode.Open, FileAccess.Read);
+uint selfUid = 1000; // use geteuid() in real code
+uint selfGid = 1000; // use getegid() in real code
+var batchBuilder = SandboxFileOperationBatch.Create()
+    .WithPrivilege(SandboxPrivilege.Rootless)
+    .WithUserMap(0, selfUid)
+    .WithGroupMap(0, selfGid);
+var root = batchBuilder.AddDirectory(directory);
+var batch = batchBuilder
+    .ChangeOwner(root, "file", 0, 0)
+    .MakeNode(root, "pipe", SandboxNodeType.Fifo, 0o644, 0, 0)
+    .SetExtendedAttribute(root, "file", "user.test", [1, 2, 3])
+    .CloneTree(root, "source", root, "copy", SandboxCloneOptions.None)
+    .RemoveTree(root, "old")
+    .Build();
+
+var result = await launcher.RunFileOperationsAsync(batch);
+Console.WriteLine($"completed {result.CompletedOperations} operations");
+```
+
+The launcher validates the entire batch before namespace changes, creates only a
+user and mount namespace, closes unrelated descriptors, and performs enumerated
+operations itself. Seccomp is not required in this mode because no untrusted
+workload is executed.
 
 ### Restrict file-system writes with Landlock
 

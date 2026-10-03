@@ -64,6 +64,9 @@ public static class SandboxErrorCodes
     /// <summary>Resource usage of a library-managed cgroup was recorded.</summary>
     public const string CgroupUsage = "MS-SANDBOX-0016";
 
+    /// <summary>A launcher-executed file operation failed.</summary>
+    public const string FileOperationFailed = "MS-SANDBOX-0017";
+
     private static readonly SandboxErrorCodeDefinition[] DefinitionArray =
     [
         new("MS-SANDBOX-0001", "Error", "FEAT-20-002", "The sandbox launcher failed while preparing or starting the sandbox.", "Inspect the reported stage, errno, and detail; fix the host condition or spec value it names."),
@@ -82,6 +85,7 @@ public static class SandboxErrorCodes
         new("MS-SANDBOX-0014", "Warning", "FEAT-20-013", "A library-managed cgroup could not be drained or removed after the sandbox ended.", "Inspect the cgroup for remaining processes and remove it manually; check that nothing else holds it."),
         new("MS-SANDBOX-0015", "Error", "FEAT-20-015", "A cgroup eBPF device or egress program could not be loaded or attached.", "Run as root on a kernel with CONFIG_BPF_SYSCALL and CONFIG_CGROUP_BPF, and inspect the reported errno and verifier detail."),
         new("MS-SANDBOX-0016", "Information", "FEAT-20-013", "Resource usage of a library-managed cgroup was recorded when the sandbox ended.", "No action required; compare the peak memory and CPU time with the configured limits."),
+        new("MS-SANDBOX-0017", "Error", "FEAT-20-018", "A launcher-executed file operation failed; detail includes the bounded operation index and failure reason.", "Inspect the operation index and errno, fix the input tree or requested operation, and retry the batch."),
     ];
 
     /// <summary>The FEAT-20 diagnostic catalogue definitions.</summary>
@@ -120,6 +124,9 @@ public enum SandboxFailureCategory
 
     /// <summary>A cgroup eBPF load or attach operation failed.</summary>
     Bpf = 9,
+
+    /// <summary>A launcher-executed file operation failed.</summary>
+    FileOperation = 10,
 }
 
 /// <summary>A sandbox launch or control failure with its stable diagnostic code.</summary>
@@ -175,6 +182,7 @@ public sealed class SandboxException(
         SandboxFailureCategory.Hook => SandboxErrorCodes.HookFailed,
         SandboxFailureCategory.Cgroup => SandboxErrorCodes.CgroupFailed,
         SandboxFailureCategory.Bpf => SandboxErrorCodes.BpfFailed,
+        SandboxFailureCategory.FileOperation => SandboxErrorCodes.FileOperationFailed,
         SandboxFailureCategory.None or SandboxFailureCategory.Launcher => SandboxErrorCodes.LauncherFailed,
         _ => SandboxErrorCodes.LauncherFailed,
     };

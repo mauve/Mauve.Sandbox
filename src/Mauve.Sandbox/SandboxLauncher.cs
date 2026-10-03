@@ -171,6 +171,102 @@ public sealed class SandboxLauncher
         }
     }
 
+    /// <summary>
+    /// Runs a validated batch of file operations inside a new user and mount namespace without executing
+    /// workload code.
+    /// </summary>
+    public async Task<SandboxFileOperationResult> RunFileOperationsAsync(
+        SandboxFileOperationBatch batch,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        using var executable = LauncherProcess.OpenVerified(LauncherPath, _sha256);
+        var passed = new List<System.Runtime.InteropServices.SafeHandle>();
+        var payload = SpecWriter.Write(batch, passed);
+        using var channel = ControlChannel.Create(out var controlChild);
+        LauncherProcess launcher;
+        using (controlChild)
+        {
+            launcher = LauncherProcess.Spawn(executable, controlChild, null, []);
+        }
+
+        using (launcher)
+        {
+            channel.StartReading();
+            channel.Send(MessageType.Spec, payload, passed);
+            SandboxException? failure = null;
+            int? completed = null;
+            await foreach (var item in channel.Events.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+            {
+                item.Descriptor?.Dispose();
+                switch (item.Type)
+                {
+                    case MessageType.OperationsDone:
+                        if (item.Payload.Length != 4)
+                        {
+                            throw new SandboxException(
+                                SandboxErrorCodes.ProtocolViolation,
+                                SandboxFailureCategory.Protocol,
+                                SandboxStage.Protocol,
+                                0,
+                                "malformed file-operation completion message");
+                        }
+
+                        completed = checked((int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(item.Payload));
+                        break;
+                    case MessageType.Failure:
+                        failure = SandboxProcess.DecodeFailure(item.Payload);
+                        break;
+                    case MessageType.Stage:
+                        break;
+                    case MessageType.Spec:
+                    case MessageType.Continue:
+                    case MessageType.Abort:
+                    case MessageType.Ready:
+                    case MessageType.Barrier:
+                    case MessageType.Executed:
+                    case MessageType.Exited:
+                    case MessageType.SeccompNotifyDescriptor:
+                    default:
+                        throw new SandboxException(
+                            SandboxErrorCodes.ProtocolViolation,
+                            SandboxFailureCategory.Protocol,
+                            SandboxStage.Protocol,
+                            0,
+                            $"unexpected launcher message {(ushort)item.Type}");
+                }
+            }
+
+            var status = await launcher.ReapAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                throw failure;
+            }
+
+            if (status is not null && status.ExitCode != 0)
+            {
+                throw new SandboxException(
+                    SandboxErrorCodes.FileOperationFailed,
+                    SandboxFailureCategory.FileOperation,
+                    SandboxStage.FileOperations,
+                    0,
+                    "the launcher exited unsuccessfully without reporting a file-operation failure");
+            }
+
+            if (completed is null)
+            {
+                throw new SandboxException(
+                    SandboxErrorCodes.ProtocolViolation,
+                    SandboxFailureCategory.Protocol,
+                    SandboxStage.Protocol,
+                    0,
+                    "the launcher did not report file-operation completion");
+            }
+
+            return new SandboxFileOperationResult(completed.Value);
+        }
+    }
+
     private static byte[] ReadBounded(SafeFileHandle handle)
     {
         using var stream = new FileStream(handle, FileAccess.Read, 1);

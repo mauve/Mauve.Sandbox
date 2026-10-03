@@ -1,16 +1,16 @@
 namespace Mauve.Sandbox.Protocol;
 
 /// <summary>
-/// Mirror of native/mauve-sandbox-launcher/protocol.h (control protocol version 1).
+/// Mirror of native/mauve-sandbox-launcher/protocol.h (control protocol version 2).
 /// Keep both files in sync; the values are wire contract.
 /// </summary>
 internal static class LauncherProtocol
 {
     public const uint Magic = 0x5842534d;
-    public const ushort Version = 1;
+    public const ushort Version = 2;
     public const int HeaderSize = 12;
     public const int RecordHeaderSize = 8;
-    public const int MaximumSpecBytes = 65536;
+    public const int MaximumSpecBytes = 262144;
     public const int MaximumPassedDescriptors = 64;
     public const int MaximumDetailBytes = 256;
     public const uint NoIndex = 0xffffffff;
@@ -21,6 +21,8 @@ internal static class LauncherProtocol
     public const int MaximumIdMaps = 8;
     public const int MaximumResourceLimits = 16;
     public const int MaximumMounts = 64;
+    public const int MaximumFileSystemParameters = 512;
+    public const int MaximumFileOperations = 65536;
     public const int MaximumDescriptors = 64;
     public const int MaximumLandlockRules = 64;
     public const int MaximumDescriptorTarget = 1023;
@@ -33,6 +35,9 @@ internal static class LauncherProtocol
     public const uint CapabilitiesAmbient = 1;
     public const uint ExecutablePathSearch = 1;
     public const uint RootFileSystemReadOnly = 1;
+    public const uint RootFileSystemNoSetUid = 2;
+    public const uint RootFileSystemNoDevices = 4;
+    public const uint RootFileSystemNoExecute = 8;
     public const uint DescriptorUnsafe = 1;
     public const uint SeccompFlagLog = 1;
     public const uint SeccompRuleOptional = 1;
@@ -53,6 +58,7 @@ internal enum MessageType : ushort
     Failure = 20,
     Exited = 21,
     SeccompNotifyDescriptor = 22,
+    OperationsDone = 23,
 }
 
 internal enum SpecTag : ushort
@@ -83,6 +89,16 @@ internal enum SpecTag : ushort
     Landlock = 24,
     LandlockPath = 25,
     LandlockPort = 26,
+    RootFileSystemMount = 27,
+    Mode = 28,
+    OperationDirectory = 29,
+    FileOperation = 30,
+}
+
+internal enum SpecMode : uint
+{
+    Process = 0,
+    FileOperations = 1,
 }
 
 internal enum NetworkMode : uint
@@ -99,6 +115,23 @@ internal enum MountType : uint
     Proc = 3,
     Devices = 4,
     Symlink = 5,
+    FileSystem = 6,
+}
+
+internal enum FileSystemParameterKind : uint
+{
+    Flag = 1,
+    String = 2,
+}
+
+internal enum FileOperationKind : uint
+{
+    ChangeOwner = 1,
+    ChangeMode = 2,
+    MakeNode = 3,
+    SetExtendedAttribute = 4,
+    CloneTree = 5,
+    RemoveTree = 6,
 }
 
 internal enum DescriptorKind : uint

@@ -86,7 +86,9 @@ public sealed class SandboxSpec
         WorkingDirectory = builder.WorkingDirectoryValue;
         Hostname = builder.HostnameValue;
         RootFileSystem = builder.RootFileSystemValue;
-        ReadOnlyRoot = builder.ReadOnlyRootValue;
+        RootFileSystemOptions = builder.RootFileSystemOptionsValue;
+        ReadOnlyRoot = (RootFileSystemOptions & SandboxMountOptions.ReadOnly) != 0;
+        RootFileSystemMount = builder.RootFileSystemMountValue;
         RootAdoption = builder.RootAdoptionValue;
         RootAdoptionPath = builder.RootAdoptionPathValue;
         Mounts = [.. builder.MountsValue];
@@ -156,6 +158,12 @@ public sealed class SandboxSpec
 
     /// <summary>True when the sandbox root is remounted read-only.</summary>
     public bool ReadOnlyRoot { get; }
+
+    /// <summary>The root bind-mount restrictions applied before pivot.</summary>
+    public SandboxMountOptions RootFileSystemOptions { get; }
+
+    /// <summary>The filesystem mount used as sandbox root, when configured instead of <see cref="RootFileSystem"/>.</summary>
+    public SandboxMount? RootFileSystemMount { get; }
 
     /// <summary>The root adoption mode for parentless roots, if configured.</summary>
     public SandboxRootAdoption? RootAdoption { get; }

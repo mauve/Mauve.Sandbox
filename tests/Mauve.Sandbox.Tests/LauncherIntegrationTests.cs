@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using Mauve.Sandbox.Interop;
@@ -38,8 +39,8 @@ public sealed class LauncherIntegrationTests
         Assert.Contains("ptrace", pfc, StringComparison.Ordinal);
         Assert.Contains("KILL_PROCESS", pfc, StringComparison.Ordinal);
         Assert.Contains("ERRNO(1)", pfc, StringComparison.Ordinal);
-        Assert.Contains(Environment.Is64BitProcess && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture
-            == System.Runtime.InteropServices.Architecture.X64 ? "x86_64" : "aarch64", pfc, StringComparison.Ordinal);
+        Assert.Contains(Environment.Is64BitProcess && RuntimeInformation.ProcessArchitecture
+            == Architecture.X64 ? "x86_64" : "aarch64", pfc, StringComparison.Ordinal);
         Assert.DoesNotContain("x32", pfc, StringComparison.Ordinal);
         Assert.NotEmpty(bpf);
         Assert.Equal(0, bpf.Length % 8);
@@ -146,6 +147,29 @@ public sealed class LauncherIntegrationTests
         }
     }
 
+    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Rootless)]
+    public async Task Rootless_bind_root_applies_mount_restrictions()
+    {
+        var spec = SandboxBuilder.Create("/bin/sh", "/bin/sh", "-c", "awk '$5==\"/\" { print $6; exit }' /proc/self/mountinfo")
+            .WithRootFileSystem("/", SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+            .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+
+        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        await using (sandbox.ConfigureAwait(false))
+        {
+            using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+            var options = await output.ReadToEndAsync().ConfigureAwait(false);
+
+            Assert.Equal(0, status.ExitCode);
+            Assert.Contains("ro", options, StringComparison.Ordinal);
+            Assert.Contains("nosuid", options, StringComparison.Ordinal);
+            Assert.Contains("nodev", options, StringComparison.Ordinal);
+        }
+    }
+
     [FeatureFact("FEAT-20", "FEAT-20-008", Requires = SandboxTestLane.Rootless)]
     public async Task Disposing_a_suspended_sandbox_aborts_without_exec()
     {
@@ -228,9 +252,178 @@ public sealed class LauncherIntegrationTests
         }
     }
 
+    [FeatureFact("FEAT-20", "FEAT-20-018", Requires = SandboxTestLane.Rootless)]
+    public async Task Rootless_file_operations_apply_bounded_batch()
+    {
+        var root = Path.Combine("artifacts", "sandbox-tests", Guid.NewGuid().ToString("N"));
+        var source = Path.Combine(root, "source");
+        var remove = Path.Combine(root, "remove-me");
+        _ = Directory.CreateDirectory(source);
+        _ = Directory.CreateDirectory(remove);
+        await File.WriteAllTextAsync(Path.Combine(source, "file"), "content").ConfigureAwait(false);
+        Assert.Equal(0, LibC.Link(Path.Combine(source, "file"), Path.Combine(source, "hard")));
+        _ = File.CreateSymbolicLink(Path.Combine(source, "link"), "file");
+        using var directory = OpenDirectory(root);
+        var builder = SandboxFileOperationBatch.Create().WithPrivilege(SandboxPrivilege.Rootless);
+        var directoryIndex = builder.AddDirectory(directory);
+        var batch = builder
+            .WithUserMap(0, LibC.GetEffectiveUserId())
+            .WithGroupMap(0, LibC.GetEffectiveGroupId())
+            .ChangeOwner(directoryIndex, "source/file", 0, 0)
+            .MakeNode(directoryIndex, "pipe", SandboxNodeType.Fifo, 0x1A4, 0, 0)
+            .SetExtendedAttribute(directoryIndex, "source/file", "user.test", [42])
+            .CloneTree(directoryIndex, "source", directoryIndex, "clone", SandboxCloneOptions.None)
+            .RemoveTree(directoryIndex, "remove-me")
+            .Build();
+
+        try
+        {
+            var result = await Launcher().RunFileOperationsAsync(batch).ConfigureAwait(false);
+
+            Assert.Equal(5, result.CompletedOperations);
+            Assert.True(File.Exists(Path.Combine(root, "clone", "file")));
+            Assert.Equal("file", File.ResolveLinkTarget(Path.Combine(root, "clone", "link"), returnFinalTarget: false)!.Name);
+            Assert.False(Directory.Exists(remove));
+            unsafe
+            {
+                var value = stackalloc byte[1];
+                Assert.Equal(1, (int)LibC.GetExtendedAttribute(Path.Combine(source, "file"), "user.test", value, 1));
+                Assert.Equal(42, value[0]);
+            }
+        }
+        finally
+        {
+            DeleteTree(root);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017", Requires = SandboxTestLane.Rootless)]
+    public async Task Rootless_overlay_root_mount_runs_a_workload()
+    {
+        var root = Path.Combine("artifacts", "sandbox-overlay", Guid.NewGuid().ToString("N"));
+        var lower1 = Path.Combine(root, "lower1");
+        var lower2 = Path.Combine(root, "lower2");
+        var upper = Path.Combine(root, "upper");
+        var work = Path.Combine(root, "work");
+        CreateShellRoot(lower1);
+        _ = Directory.CreateDirectory(lower2);
+        _ = Directory.CreateDirectory(upper);
+        _ = Directory.CreateDirectory(work);
+        var spec = SandboxBuilder.Create("/bin/sh", "/bin/sh", "-c", "echo ok")
+            .WithPrivilege(SandboxPrivilege.Rootless)
+            .WithRootFileSystemMount(
+                "overlay",
+                "overlay",
+                [
+                    SandboxFileSystemParameter.String("lowerdir+", Path.GetFullPath(lower2)),
+                    SandboxFileSystemParameter.String("lowerdir+", Path.GetFullPath(lower1)),
+                    SandboxFileSystemParameter.String("upperdir", Path.GetFullPath(upper)),
+                    SandboxFileSystemParameter.String("workdir", Path.GetFullPath(work)),
+                    SandboxFileSystemParameter.Flag("userxattr"),
+                ])
+            .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+
+        try
+        {
+            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            await using (sandbox.ConfigureAwait(false))
+            {
+                using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+
+                Assert.Equal(0, status.ExitCode);
+                Assert.Equal("ok\n", await output.ReadToEndAsync().ConfigureAwait(false));
+            }
+        }
+        finally
+        {
+            DeleteTree(root);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-018", Requires = SandboxTestLane.Privileged)]
+    public async Task Privileged_file_operations_create_device_and_chown()
+    {
+        var root = Path.Combine("artifacts", "sandbox-privileged-file-ops", Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(root);
+        await File.WriteAllTextAsync(Path.Combine(root, "owned"), "content").ConfigureAwait(false);
+        using var directory = OpenDirectory(root);
+        var builder = SandboxFileOperationBatch.Create().WithPrivilege(SandboxPrivilege.Root);
+        var directoryIndex = builder.AddDirectory(directory);
+        var batch = builder
+            .WithUserMap(0, 0, 65536)
+            .WithGroupMap(0, 0, 65536)
+            .MakeNode(directoryIndex, "whiteout", SandboxNodeType.CharacterDevice, 0x180, 0, 0)
+            .ChangeOwner(directoryIndex, "owned", 1000, 1000)
+            .Build();
+
+        try
+        {
+            var result = await Launcher().RunFileOperationsAsync(batch).ConfigureAwait(false);
+
+            Assert.Equal(2, result.CompletedOperations);
+            Assert.True(File.Exists(Path.Combine(root, "whiteout")));
+        }
+        finally
+        {
+            DeleteTree(root);
+        }
+    }
+
     private static SandboxLauncher Launcher()
     {
         using var stream = File.OpenRead(LauncherPath);
         return new SandboxLauncher(LauncherPath, SHA256.HashData(stream));
+    }
+
+    private static SafeFileHandle OpenDirectory(string path)
+    {
+        var descriptor = LibC.Open(path, LibC.OReadOnly | LibC.ODirectory | LibC.OCloexec, 0);
+        if (descriptor < 0)
+        {
+            throw ProcessDescriptor.LastError("open test directory");
+        }
+
+        return new SafeFileHandle(descriptor, ownsHandle: true);
+    }
+
+    private static void CreateShellRoot(string root)
+    {
+        var (libraryDirectory, loader) = RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+            ? ("aarch64-linux-gnu", "ld-linux-aarch64.so.1")
+            : ("x86_64-linux-gnu", "ld-linux-x86-64.so.2");
+        _ = Directory.CreateDirectory(Path.Combine(root, "bin"));
+        _ = Directory.CreateDirectory(Path.Combine(root, "lib", libraryDirectory));
+        _ = Directory.CreateDirectory(Path.Combine(root, "lib64"));
+        File.Copy("/bin/sh", Path.Combine(root, "bin", "sh"));
+        File.Copy($"/lib/{libraryDirectory}/libc.so.6", Path.Combine(root, "lib", libraryDirectory, "libc.so.6"));
+        File.Copy($"/lib64/{loader}", Path.Combine(root, "lib64", loader));
+    }
+
+    private static void DeleteTree(string path)
+    {
+        if (!Directory.Exists(path))
+        {
+            return;
+        }
+
+        MakeWritable(path);
+        Directory.Delete(path, recursive: true);
+    }
+
+    private static void MakeWritable(string path)
+    {
+        _ = LibC.ChangeMode(path, 0x1C0);
+        foreach (var entry in Directory.EnumerateFileSystemEntries(path))
+        {
+            if (Directory.Exists(entry) && !File.Exists(entry))
+            {
+                MakeWritable(entry);
+            }
+
+            _ = LibC.ChangeMode(entry, 0x1C0);
+        }
     }
 }

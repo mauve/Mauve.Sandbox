@@ -399,6 +399,9 @@ public enum SandboxStage
 
     /// <summary>The launcher is applying Landlock restrictions.</summary>
     Landlock = 22,
+
+    /// <summary>The launcher is executing a file-operation batch.</summary>
+    FileOperations = 23,
 }
 
 /// <summary>Seccomp filter export format.</summary>

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Mauve.Sandbox.Protocol;
 using Microsoft.Win32.SafeHandles;
 
 namespace Mauve.Sandbox;
@@ -40,15 +41,33 @@ public sealed class SandboxNetwork
 /// <summary>One ordered mount applied inside the sandbox root before pivot.</summary>
 public sealed class SandboxMount
 {
-    private SandboxMount(int type, string target, string source, SandboxMountOptions options, uint mode, ulong size)
+    private SandboxMount(
+        int type,
+        string target,
+        string source,
+        SandboxMountOptions options,
+        uint mode,
+        ulong size,
+        string fileSystemType = "",
+        IReadOnlyList<SandboxFileSystemParameter>? parameters = null,
+        bool allowRootTarget = false)
     {
-        SandboxPaths.RequireMountTarget(target, nameof(target));
+        if (allowRootTarget)
+        {
+            SandboxPaths.RequireAbsolute(target, nameof(target));
+        }
+        else
+        {
+            SandboxPaths.RequireMountTarget(target, nameof(target));
+        }
         Type = type;
         Target = target;
         Source = source;
         Options = options;
         Mode = mode;
         Size = size;
+        FileSystemType = fileSystemType;
+        Parameters = parameters ?? [];
     }
 
     internal int Type { get; }
@@ -63,6 +82,10 @@ public sealed class SandboxMount
     internal uint Mode { get; }
 
     internal ulong Size { get; }
+
+    internal string FileSystemType { get; }
+
+    internal IReadOnlyList<SandboxFileSystemParameter> Parameters { get; }
 
     /// <summary>A tmpfs of <paramref name="sizeBytes"/> bytes.</summary>
     public static SandboxMount Tmpfs(string target, ulong sizeBytes, uint mode = 0x1ED, SandboxMountOptions options = SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices) =>
@@ -93,6 +116,48 @@ public sealed class SandboxMount
         return new(5, target, linkTarget, SandboxMountOptions.None, 0, 0);
     }
 
+    /// <summary>
+    /// Mounts a filesystem through Linux's new mount API (<c>fsopen</c>, <c>fsconfig</c>,
+    /// <c>fsmount</c>, and <c>move_mount</c>). Parameter path values are resolved by the
+    /// kernel in the launcher's mount namespace before pivoting into the sandbox root.
+    /// </summary>
+    public static SandboxMount FileSystem(
+        string fileSystemType,
+        string source,
+        IReadOnlyList<SandboxFileSystemParameter> parameters,
+        string target,
+        SandboxMountOptions options = SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystemType);
+        ArgumentNullException.ThrowIfNull(source);
+        SandboxPaths.RequireFileSystemType(fileSystemType, nameof(fileSystemType));
+        SandboxPaths.RequireString(source, nameof(source), allowEmpty: true);
+        ArgumentNullException.ThrowIfNull(parameters);
+        if (parameters.Count > LauncherProtocol.MaximumFileSystemParameters)
+        {
+            throw new ArgumentOutOfRangeException(nameof(parameters), "At most 512 filesystem parameters are supported.");
+        }
+
+        return new(6, target, source, RequireFileSystemOptions(options), 0, 0, fileSystemType, [.. parameters]);
+    }
+
+    internal static SandboxMount RootFileSystem(
+        string fileSystemType,
+        string source,
+        IReadOnlyList<SandboxFileSystemParameter> parameters,
+        SandboxMountOptions options)
+    {
+        SandboxPaths.RequireFileSystemType(fileSystemType, nameof(fileSystemType));
+        SandboxPaths.RequireString(source, nameof(source), allowEmpty: true);
+        ArgumentNullException.ThrowIfNull(parameters);
+        if (parameters.Count > LauncherProtocol.MaximumFileSystemParameters)
+        {
+            throw new ArgumentOutOfRangeException(nameof(parameters), "At most 512 filesystem parameters are supported.");
+        }
+
+        return new(6, "/", source, RequireFileSystemOptions(options), 0, 0, fileSystemType, [.. parameters], allowRootTarget: true);
+    }
+
     private static uint RequireMode(uint mode)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan(mode, 4095U);
@@ -105,7 +170,18 @@ public sealed class SandboxMount
         ArgumentOutOfRangeException.ThrowIfGreaterThan(size, 1UL << 40);
         return size;
     }
+
+    private static SandboxMountOptions RequireFileSystemOptions(SandboxMountOptions options)
+    {
+        if ((options & SandboxMountOptions.Recursive) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Recursive is not valid for new mount API filesystem mounts.");
+        }
+
+        return options;
+    }
 }
+
 
 /// <summary>
 /// What a target descriptor number refers to inside the sandbox. Descriptors that are not

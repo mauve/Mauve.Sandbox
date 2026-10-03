@@ -85,7 +85,9 @@ public sealed class SandboxBuilder
 
     internal string? RootFileSystemValue { get; private set; }
 
-    internal bool ReadOnlyRootValue { get; private set; }
+    internal SandboxMountOptions RootFileSystemOptionsValue { get; private set; }
+
+    internal SandboxMount? RootFileSystemMountValue { get; private set; }
 
     internal SandboxRootAdoption? RootAdoptionValue { get; private set; }
 
@@ -292,10 +294,36 @@ public sealed class SandboxBuilder
 
     /// <summary>Sets the directory that becomes the sandbox root (bind-mounted and pivoted into).</summary>
     public SandboxBuilder WithRootFileSystem(string path, bool readOnly = false)
+        => WithRootFileSystem(path, readOnly ? SandboxMountOptions.ReadOnly : SandboxMountOptions.None);
+
+    /// <summary>
+    /// Sets the directory that becomes the sandbox root (bind-mounted and pivoted into), with root mount
+    /// restrictions applied before pivot.
+    /// </summary>
+    public SandboxBuilder WithRootFileSystem(string path, SandboxMountOptions options)
     {
         SandboxPaths.RequireAbsolute(path, nameof(path));
+        if ((options & ~(SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices | SandboxMountOptions.NoExecute)) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Root filesystem options allow only read-only, nosuid, nodev, and noexec.");
+        }
+
         RootFileSystemValue = path;
-        ReadOnlyRootValue = readOnly;
+        RootFileSystemOptionsValue = options;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets a new-mount-API filesystem that becomes the sandbox root. Mutually exclusive with
+    /// <see cref="WithRootFileSystem(string, bool)"/>.
+    /// </summary>
+    public SandboxBuilder WithRootFileSystemMount(
+        string fileSystemType,
+        string source,
+        IReadOnlyList<SandboxFileSystemParameter> parameters,
+        SandboxMountOptions options = SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+    {
+        RootFileSystemMountValue = SandboxMount.RootFileSystem(fileSystemType, source, parameters, options);
         return this;
     }
 
@@ -567,9 +595,9 @@ public sealed class SandboxBuilder
             return;
         }
 
-        if (RootFileSystemValue is null)
+        if ((RootFileSystemValue is null) == (RootFileSystemMountValue is null))
         {
-            throw Reject("an absolute rootfs is required");
+            throw Reject("exactly one rootfs path or root filesystem mount is required");
         }
 
         if ((NamespacesValue & SandboxNamespaces.Required) != SandboxNamespaces.Required)
@@ -614,7 +642,7 @@ public sealed class SandboxBuilder
             throw Reject("join mode requires a valid process handle and cgroup");
         }
 
-        if (RootFileSystemValue is not null || MountsValue.Count != 0 || UserIdMapsValue.Count != 0 ||
+        if (RootFileSystemValue is not null || RootFileSystemMountValue is not null || MountsValue.Count != 0 || UserIdMapsValue.Count != 0 ||
             GroupIdMapsValue.Count != 0 || HostnameValue is not null || RootAdoptionValue is not null ||
             HooksValue.AfterNamespaces is not null || NetworkValue.Mode == 1 || NetworkValue.LoopbackUp)
         {
