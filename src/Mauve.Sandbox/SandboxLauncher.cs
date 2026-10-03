@@ -33,12 +33,12 @@ public sealed class SandboxLauncher
     }
 
     /// <summary>
-    /// Creates a launcher pinned to the build-embedded default for the process architecture
+    /// Creates a launcher pinned to the build-embedded default for the process runtime identifier
     /// (<see cref="DefaultLauncherPath"/> and <see cref="DefaultLauncherSha256"/>). Use another constructor
     /// to pin a different launcher at run time.
     /// </summary>
     /// <exception cref="SandboxException">
-    /// No default pin was embedded for the process architecture (<c>MS-SANDBOX-0018</c>).
+    /// No default pin was embedded for the process runtime identifier (<c>MS-SANDBOX-0018</c>).
     /// </exception>
     public SandboxLauncher(ILogger? logger = null)
         : this(RequireDefault(DefaultPin), logger)
@@ -61,9 +61,11 @@ public sealed class SandboxLauncher
     public string LauncherPath { get; }
 
     /// <summary>
-    /// The default launcher for the process architecture,
+    /// The default launcher for the process runtime identifier,
     /// <c>runtimes/&lt;rid&gt;/native/mauve-sandbox-launcher</c> under <see cref="AppContext.BaseDirectory"/>,
-    /// or <see langword="null"/> when the Mauve.Sandbox build embedded no digest for that architecture.
+    /// or <see langword="null"/> when the Mauve.Sandbox build embedded no digest for that RID. glibc
+    /// (<c>linux-x64</c>, <c>linux-arm64</c>) and musl (<c>linux-musl-x64</c>, <c>linux-musl-arm64</c>)
+    /// launchers are distinct binaries with distinct pins.
     /// </summary>
     public static string? DefaultLauncherPath => DefaultPin?.Path;
 
@@ -73,26 +75,51 @@ public sealed class SandboxLauncher
     /// </summary>
     public static string? DefaultLauncherSha256 => DefaultPin?.Sha256;
 
-    private static SandboxLauncherPin? DefaultPin => ResolveDefault(
-        RuntimeInformation.ProcessArchitecture,
-        AppContext.BaseDirectory,
-        SandboxLauncherDefaults.LinuxX64Sha256,
-        SandboxLauncherDefaults.LinuxArm64Sha256);
-
-    internal static SandboxLauncherPin? ResolveDefault(
-        Architecture architecture,
-        string baseDirectory,
-        string linuxX64Sha256,
-        string linuxArm64Sha256)
+    private static SandboxLauncherPin? DefaultPin
     {
-        var (runtimeIdentifier, sha256) =
-            architecture == Architecture.X64 ? ("linux-x64", linuxX64Sha256)
-            : architecture == Architecture.Arm64 ? ("linux-arm64", linuxArm64Sha256)
-            : (string.Empty, string.Empty);
-        return sha256.Length == 0
+        get
+        {
+            var runtimeIdentifier = NormalizeRuntimeIdentifier(RuntimeInformation.RuntimeIdentifier, RuntimeInformation.ProcessArchitecture);
+            return runtimeIdentifier is null
+                ? null
+                : ResolveDefault(runtimeIdentifier, AppContext.BaseDirectory, EmbeddedDigest(runtimeIdentifier));
+        }
+    }
+
+    /// <summary>
+    /// Maps the process RID to a portable launcher RID. Distribution-built runtimes report RIDs such as
+    /// <c>ubuntu.24.04-x64</c> or <c>alpine.3.20-arm64</c>; Alpine is musl-based and every other
+    /// distribution RID is treated as glibc. A wrong guess cannot weaken the pin: the selected file is
+    /// still digest-verified and a launcher for the other C library fails to execute.
+    /// </summary>
+    internal static string? NormalizeRuntimeIdentifier(string runtimeIdentifier, Architecture architecture)
+    {
+        var suffix = architecture == Architecture.X64 ? "x64"
+            : architecture == Architecture.Arm64 ? "arm64"
+            : null;
+        if (suffix is null)
+        {
+            return null;
+        }
+
+        var musl = runtimeIdentifier.StartsWith("linux-musl-", StringComparison.Ordinal)
+            || runtimeIdentifier.StartsWith("alpine", StringComparison.Ordinal);
+        return musl ? "linux-musl-" + suffix : "linux-" + suffix;
+    }
+
+    internal static SandboxLauncherPin? ResolveDefault(string runtimeIdentifier, string baseDirectory, string sha256) =>
+        sha256.Length == 0
             ? null
             : new SandboxLauncherPin(Path.Join(baseDirectory, "runtimes", runtimeIdentifier, "native", "mauve-sandbox-launcher"), sha256);
-    }
+
+    private static string EmbeddedDigest(string runtimeIdentifier) => runtimeIdentifier switch
+    {
+        "linux-x64" => SandboxLauncherDefaults.LinuxX64Sha256,
+        "linux-arm64" => SandboxLauncherDefaults.LinuxArm64Sha256,
+        "linux-musl-x64" => SandboxLauncherDefaults.LinuxMuslX64Sha256,
+        "linux-musl-arm64" => SandboxLauncherDefaults.LinuxMuslArm64Sha256,
+        _ => string.Empty,
+    };
 
     internal static SandboxLauncherPin RequireDefault(SandboxLauncherPin? pin) =>
         pin ?? throw new SandboxException(
@@ -100,7 +127,7 @@ public sealed class SandboxLauncher
             SandboxFailureCategory.Verification,
             SandboxStage.Protocol,
             0,
-            "no default launcher pin was embedded for the process architecture; pass an explicit launcher path and SHA-256 digest");
+            "no default launcher pin was embedded for the process runtime identifier; pass an explicit launcher path and SHA-256 digest");
 
     /// <summary>Creates the sandbox and execs the workload; returns once exec succeeded.</summary>
     public async Task<SandboxProcess> StartAsync(SandboxSpec spec, CancellationToken cancellationToken = default)

@@ -123,7 +123,8 @@ public sealed class LauncherIntegrationTests
     [FeatureFact("FEAT-20", "FEAT-20-001")]
     public async Task Build_embedded_default_pin_is_the_deployed_runtime_launcher()
     {
-        var runtimeIdentifier = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "linux-arm64" : "linux-x64";
+        var runtimeIdentifier = SandboxLauncher.NormalizeRuntimeIdentifier(RuntimeInformation.RuntimeIdentifier, RuntimeInformation.ProcessArchitecture);
+        Assert.NotNull(runtimeIdentifier);
         var expectedPath = Path.Join(AppContext.BaseDirectory, "runtimes", runtimeIdentifier, "native", "mauve-sandbox-launcher");
         string builtDigest;
         using (var built = File.OpenRead(LauncherPath))
@@ -148,20 +149,27 @@ public sealed class LauncherIntegrationTests
     }
 
     [FeatureFact("FEAT-20", "FEAT-20-001")]
-    public void Default_pin_selects_the_runtime_launcher_for_each_architecture()
+    public void Default_pin_selects_the_runtime_launcher_for_the_runtime_identifier()
     {
-        var x64 = new string('a', 64);
-        var arm64 = new string('b', 64);
+        var digest = new string('a', 64);
 
         Assert.Equal(
-            new SandboxLauncherPin("/opt/app/runtimes/linux-x64/native/mauve-sandbox-launcher", x64),
-            SandboxLauncher.ResolveDefault(Architecture.X64, "/opt/app/", x64, arm64));
-        Assert.Equal(
-            new SandboxLauncherPin("/opt/app/runtimes/linux-arm64/native/mauve-sandbox-launcher", arm64),
-            SandboxLauncher.ResolveDefault(Architecture.Arm64, "/opt/app/", x64, arm64));
-        Assert.Null(SandboxLauncher.ResolveDefault(Architecture.Arm64, "/opt/app/", x64, string.Empty));
-        Assert.Null(SandboxLauncher.ResolveDefault(Architecture.RiscV64, "/opt/app/", x64, arm64));
+            new SandboxLauncherPin("/opt/app/runtimes/linux-musl-arm64/native/mauve-sandbox-launcher", digest),
+            SandboxLauncher.ResolveDefault("linux-musl-arm64", "/opt/app/", digest));
+        Assert.Null(SandboxLauncher.ResolveDefault("linux-x64", "/opt/app/", string.Empty));
     }
+
+    [FeatureTheory("FEAT-20", "FEAT-20-001")]
+    [InlineData("linux-x64", Architecture.X64, "linux-x64")]
+    [InlineData("linux-arm64", Architecture.Arm64, "linux-arm64")]
+    [InlineData("linux-musl-x64", Architecture.X64, "linux-musl-x64")]
+    [InlineData("linux-musl-arm64", Architecture.Arm64, "linux-musl-arm64")]
+    [InlineData("ubuntu.24.04-x64", Architecture.X64, "linux-x64")]
+    [InlineData("fedora.40-arm64", Architecture.Arm64, "linux-arm64")]
+    [InlineData("alpine.3.20-x64", Architecture.X64, "linux-musl-x64")]
+    [InlineData("linux-riscv64", Architecture.RiscV64, null)]
+    public void Runtime_identifier_selects_the_glibc_or_musl_launcher(string runtimeIdentifier, Architecture architecture, string? expected) =>
+        Assert.Equal(expected, SandboxLauncher.NormalizeRuntimeIdentifier(runtimeIdentifier, architecture));
 
     [FeatureFact("FEAT-20", "FEAT-20-001")]
     public void Missing_default_pin_fails_closed()

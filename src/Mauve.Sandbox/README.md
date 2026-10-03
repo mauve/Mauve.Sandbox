@@ -73,21 +73,26 @@ unprivileged user namespaces. Landlock needs `CONFIG_SECURITY_LANDLOCK` and
 ## Launcher deployment and pinning
 
 Mauve.Sandbox is one RID-neutral library. Its build places one launcher per
-architecture at `runtimes/<rid>/native/mauve-sandbox-launcher` in your build and
-publish output, AOT included, and embeds each launcher's SHA-256 digest.
-`new SandboxLauncher()` picks the launcher for the process architecture under
-`AppContext.BaseDirectory`. Each application version therefore ships its own
-pinned launchers, and two versions on one host never share an unversioned global
-binary. `SandboxLauncher.DefaultLauncherPath` and `DefaultLauncherSha256` expose
-the selected pin.
+runtime identifier at `runtimes/<rid>/native/mauve-sandbox-launcher` in your
+build and publish output, AOT included, and embeds each launcher's SHA-256
+digest. Supported RIDs are `linux-x64`, `linux-arm64`, `linux-musl-x64` and
+`linux-musl-arm64`; glibc and musl launchers are separate binaries with separate
+pins. `new SandboxLauncher()` picks the launcher for the process RID under
+`AppContext.BaseDirectory`, treating distribution RIDs such as `ubuntu.24.04-x64`
+as glibc and `alpine.*` as musl. Each application version therefore ships its
+own pinned launchers, and two versions on one host never share an unversioned
+global binary. `SandboxLauncher.DefaultLauncherPath` and
+`DefaultLauncherSha256` expose the selected pin.
 
-By default only the build host's architecture is built. Supply prebuilt
-launchers with the `MauveSandboxLauncherLinuxX64File` and
-`MauveSandboxLauncherLinuxArm64File` MSBuild properties; they are copied and
-hashed the same way. `MauveSandboxBuildLauncher=false` skips the host build. If
-no digest was embedded for the running architecture, `new SandboxLauncher()`
-fails with `MS-SANDBOX-0018`. To pin a different launcher at run time, pass an
-explicit path and digest:
+By default only the build host's RID is built, because the host C toolchain
+links against the host C library. Supply prebuilt launchers with the
+`MauveSandboxLauncherLinuxX64File`, `MauveSandboxLauncherLinuxArm64File`,
+`MauveSandboxLauncherLinuxMuslX64File` and `MauveSandboxLauncherLinuxMuslArm64File`
+MSBuild properties; they are copied and hashed the same way.
+`MauveSandboxBuildLauncher=false` skips the host build. If no digest was
+embedded for the running RID, `new SandboxLauncher()` fails with
+`MS-SANDBOX-0018`. To pin a different launcher at run time, pass an explicit
+path and digest:
 
 ```csharp
 var launcher = new SandboxLauncher("/opt/app/2.1.0/mauve-sandbox-launcher", "<sha-256 hex>");
