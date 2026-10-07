@@ -36,8 +36,9 @@ the first-party build boundary.
 
 Pin base images, sources, tool archives, and package locks. Download inputs
 through BAM APIs, verify before execution/extraction, and retain mandatory
-warning-failing gates. Store source snapshots, intermediates, and outputs in
-captured layer storage rather than uncaptured workspace mounts. JavaScript is
+warning-failing gates. Store intermediates and outputs in captured layer
+storage. Source inputs may be read from BAM workspace mounts without retaining
+source copies in layers. JavaScript is
 a build-description language only, checked by pinned quick-lint-js; reusable
 product and orchestration logic retains its existing compiled tool boundaries.
 ADR-0018 remains the explicit temporary advisory-audit exception.
