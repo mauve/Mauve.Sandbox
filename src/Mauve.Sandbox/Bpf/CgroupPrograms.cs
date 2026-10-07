@@ -334,4 +334,3 @@ internal static class CgroupPrograms
             ? new SandboxException(SandboxErrorCodes.Unsupported, SandboxFailureCategory.Unsupported, SandboxStage.Cgroup, error, $"{detail}: eBPF cgroup programs need root (CAP_BPF and CAP_NET_ADMIN)")
             : new SandboxException(SandboxErrorCodes.BpfFailed, SandboxFailureCategory.Bpf, SandboxStage.Cgroup, error, detail);
 }
-

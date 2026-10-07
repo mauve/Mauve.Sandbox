@@ -4,8 +4,9 @@
     <NativeRuntimeIdentifier Condition="'$(NativeRuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</NativeRuntimeIdentifier>
     <NativeCompiler Condition="'$(NativeCompiler)' == ''">cc</NativeCompiler>
     <RepositoryRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..'))</RepositoryRoot>
-    <NativeOutputDirectory>$(MSBuildProjectDirectory)/bin/$(Configuration)/$(NativeRuntimeIdentifier)</NativeOutputDirectory>
-    <NativeIntermediateDirectory>$(MSBuildProjectDirectory)/obj/$(Configuration)/$(NativeRuntimeIdentifier)</NativeIntermediateDirectory>
+    <NativeOutputDirectory Condition="'$(NativeOutputDirectory)' == ''">$(MSBuildProjectDirectory)/bin/$(Configuration)/$(NativeRuntimeIdentifier)</NativeOutputDirectory>
+    <NativeIntermediateDirectory Condition="'$(NativeIntermediateDirectory)' == ''">$(MSBuildProjectDirectory)/obj/$(Configuration)/$(NativeRuntimeIdentifier)</NativeIntermediateDirectory>
+    <LibseccompHostArgument Condition="'$(NativeHostTriplet)' != ''">--host &quot;$(NativeHostTriplet)&quot;</LibseccompHostArgument>
     <LibseccompDirectory>$(NativeIntermediateDirectory)/libseccomp</LibseccompDirectory>
     <NativeLauncherOutput>$(NativeOutputDirectory)/mauve-sandbox-launcher</NativeLauncherOutput>
     <!-- Keep identical to the "launcher" stage in eng/docker/Dockerfile. -->
@@ -21,13 +22,14 @@
   <Target Name="BuildLibseccomp"
           Condition="$([MSBuild]::IsOSPlatform('Linux'))"
           DependsOnTargets="ValidateNativeRuntimeIdentifier">
-    <Exec Command="&quot;$(RepositoryRoot)eng/fetch-libseccomp.sh&quot;"
+    <Exec Condition="'$(LibseccompTarball)' == ''"
+          Command="&quot;$(RepositoryRoot)eng/fetch-libseccomp.sh&quot;"
           ConsoleToMsBuild="true"
           StandardOutputImportance="Low"
           StandardErrorImportance="High">
       <Output TaskParameter="ConsoleOutput" PropertyName="LibseccompTarball" />
     </Exec>
-    <Exec Command="bash -euo pipefail -c 'source &quot;$(RepositoryRoot)image/versions.env&quot; &amp;&amp; &quot;$(RepositoryRoot)eng/build-libseccomp.sh&quot; --source &quot;$(LibseccompTarball)&quot; --sha256 &quot;%24LIBSECCOMP_SHA256&quot; --cc &quot;$(NativeCompiler)&quot; --output &quot;$(LibseccompDirectory)&quot;'"
+    <Exec Command="bash -euo pipefail -c 'source &quot;$(RepositoryRoot)image/versions.env&quot; &amp;&amp; &quot;$(RepositoryRoot)eng/build-libseccomp.sh&quot; --source &quot;$(LibseccompTarball)&quot; --sha256 &quot;%24LIBSECCOMP_SHA256&quot; --cc &quot;$(NativeCompiler)&quot; --output &quot;$(LibseccompDirectory)&quot; $(LibseccompHostArgument)'"
           ConsoleToMsBuild="true"
           StandardOutputImportance="Low"
           StandardErrorImportance="High" />

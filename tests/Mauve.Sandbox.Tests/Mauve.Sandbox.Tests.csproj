@@ -30,8 +30,8 @@
   </ItemGroup>
   <PropertyGroup>
     <SandboxLauncherArchitecture>$(NETCoreSdkRuntimeIdentifier)</SandboxLauncherArchitecture>
-    <SandboxLauncherPath>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'native', 'mauve-sandbox-launcher', 'bin', '$(Configuration)', '$(SandboxLauncherArchitecture)', 'mauve-sandbox-launcher'))</SandboxLauncherPath>
-    <SandboxPerformanceOutputDirectory>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'artifacts', 'perf'))</SandboxPerformanceOutputDirectory>
+    <SandboxLauncherPath Condition="'$(SandboxLauncherPath)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'native', 'mauve-sandbox-launcher', 'bin', '$(Configuration)', '$(SandboxLauncherArchitecture)', 'mauve-sandbox-launcher'))</SandboxLauncherPath>
+    <SandboxPerformanceOutputDirectory Condition="'$(SandboxPerformanceOutputDirectory)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', 'artifacts', 'perf'))</SandboxPerformanceOutputDirectory>
   </PropertyGroup>
 
   <!-- FEAT-20-001: tests run the real launcher built for the host architecture. -->
@@ -48,7 +48,7 @@
 
   <Target Name="BuildLocalSandboxLauncher"
           BeforeTargets="CoreCompile"
-          Condition="$([MSBuild]::IsOSPlatform('Linux')) and '$(DesignTimeBuild)' != 'true'">
+          Condition="'$(MauveSandboxBuildLauncher)' != 'false' and '$(DesignTimeBuild)' != 'true'">
     <MSBuild Projects="$(MSBuildThisFileDirectory)..\..\native\mauve-sandbox-launcher\mauve-sandbox-launcher.proj"
              Targets="Build"
              Properties="Configuration=$(Configuration);NativeRuntimeIdentifier=$(SandboxLauncherArchitecture)" />
