@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
+using Mauve.Sandbox.Interop;
 using Mauve.Sandbox.Protocol;
 using Microsoft.Win32.SafeHandles;
 
@@ -126,8 +127,8 @@ public sealed class ProtocolTests
         var builder = SandboxFileOperationBatch.Create();
         var root = builder.AddDirectory(directory);
         var batch = builder
-            .WithUserMap(0, 1000)
-            .WithGroupMap(0, 1000)
+            .WithUserMap(0, LibC.GetEffectiveUserId())
+            .WithGroupMap(0, LibC.GetEffectiveGroupId())
             .ChangeOwner(root, "file", 0, 0)
             .Build();
         var passed = new List<SafeHandle>();

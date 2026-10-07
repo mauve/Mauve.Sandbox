@@ -412,7 +412,8 @@ observes positive `mauve.sandbox.cgroup.memory.peak` and
 Portable tests in `tests/Mauve.Sandbox.Tests` cover the builder, protocol,
 diagnostic catalogue, launcher verification, the build-embedded default launcher pin and
 its `runtimes/<rid>/native` deployment, generic filesystem mount encoding,
-file-operation batch validation and encoding, seccomp export, Landlock policy
+file-operation batch validation and encoding using the caller's effective
+UID/GID rather than fixed host IDs, seccomp export, Landlock policy
 encoding, managed-cgroup validation and accounting parsing, and the eBPF
 device and egress programs, which a test interpreter evaluates under the
 verifier's constraints (`BpfInterpreter`). The rootless lane runs with
