@@ -9,7 +9,7 @@
     <LibseccompHostArgument Condition="'$(NativeHostTriplet)' != ''">--host &quot;$(NativeHostTriplet)&quot;</LibseccompHostArgument>
     <LibseccompDirectory>$(NativeIntermediateDirectory)/libseccomp</LibseccompDirectory>
     <NativeLauncherOutput>$(NativeOutputDirectory)/mauve-sandbox-launcher</NativeLauncherOutput>
-    <!-- Keep identical to the "launcher" stage in eng/docker/Dockerfile. -->
+    <!-- Keep identical to the launcher target in eng/bam/native.js. -->
     <NativeLauncherFlags>-O2 -pipe -std=c17 -Wall -Wextra -Werror -Wconversion -Wformat=2 -Wshadow -fstack-protector-strong -Wl,-z,relro,-z,now</NativeLauncherFlags>
   </PropertyGroup>
 

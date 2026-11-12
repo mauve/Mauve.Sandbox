@@ -2,10 +2,9 @@
 set -euo pipefail
 
 # Builds the pinned libseccomp source tarball as a static library for the
-# native sandbox launcher. Used by the local launcher build
-# (native/mauve-sandbox-launcher/mauve-sandbox-launcher.proj), the image
-# build (eng/docker/Dockerfile "launcher" stage), and the published LGPL
-# relink kit, so all three compile libseccomp identically. gperf is not
+# native sandbox launcher. Used by the BAM and local launcher builds
+# (native/mauve-sandbox-launcher/mauve-sandbox-launcher.proj) and the published
+# LGPL relink kit, so all three compile libseccomp identically. gperf is not
 # required: the release tarball ships the generated syscall lookup table.
 usage() {
   printf '[MF-BUILD-0001] usage: %s --source <tarball> --sha256 <hex> --cc <compiler> --output <dir> [--host <triplet>]\n' "$0" >&2

@@ -44,7 +44,7 @@ FEAT-09 required raw BPF with no libseccomp, the naming conventions required a
    fails closed on an unknown mandatory syscall. The source tarball is pinned by
    SHA-256 in `image/versions.env`, fetched and verified by
    `eng/fetch-libseccomp.sh`, and built by `eng/build-libseccomp.sh` for the
-   local launcher build and for musl x64/arm64 in `eng/docker/Dockerfile`.
+   local launcher build and for musl x64/arm64 in `eng/bam/native.js`.
    The managed `SeccompFilterBuilder` and the managed syscall table are deleted;
    libseccomp is the single source of truth. An `--export-pfc`/`--export-bpf`
    mode renders a policy without privileges for audits and tests.
