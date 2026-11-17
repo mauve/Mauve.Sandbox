@@ -215,6 +215,16 @@ internal sealed class SpecWriter
             FlaggedStringRecord(SpecTag.RootFileSystem, RootFileSystemFlags(spec.RootFileSystemOptions), spec.RootFileSystem);
         }
 
+        if (spec.RootFileSystemHandle is { } rootHandle)
+        {
+            var source = Pass(rootHandle);
+            Record(SpecTag.RootFileSystemHandle, 8, span =>
+            {
+                Put(span, 0, RootFileSystemFlags(spec.RootFileSystemOptions));
+                Put(span, 4, source);
+            });
+        }
+
         if (spec.RootFileSystemMount is not null)
         {
             WriteMount(spec.RootFileSystemMount, SpecTag.RootFileSystemMount);
@@ -265,17 +275,19 @@ internal sealed class SpecWriter
         var target = Encoding.UTF8.GetBytes(mount.Target);
         var source = Encoding.UTF8.GetBytes(mount.Source);
         var fileSystem = Encoding.UTF8.GetBytes(mount.FileSystemType);
+        var modeOrSource = mount.SourceHandle is { } handle ? Pass(handle) : mount.Mode;
         var parameterLength = 0;
         foreach (var parameter in mount.Parameters)
         {
-            parameterLength += 12 + Encoding.UTF8.GetByteCount(parameter.Key) + Encoding.UTF8.GetByteCount(parameter.Value ?? string.Empty);
+            parameterLength += 12 + Encoding.UTF8.GetByteCount(parameter.Key) +
+                (parameter.DirectoryHandle is null ? Encoding.UTF8.GetByteCount(parameter.Value ?? string.Empty) : sizeof(uint));
         }
 
         Record(tag, 32 + target.Length + source.Length + fileSystem.Length + parameterLength, span =>
         {
             Put(span, 0, (uint)mount.Type);
             Put(span, 4, MountFlags(mount.Options));
-            Put(span, 8, mount.Mode);
+            Put(span, 8, modeOrSource);
             Put(span, 12, (uint)target.Length);
             Put(span, 16, mount.Size);
             Put(span, 24, (uint)source.Length);
@@ -291,14 +303,25 @@ internal sealed class SpecWriter
             {
                 var key = Encoding.UTF8.GetBytes(parameter.Key);
                 var value = Encoding.UTF8.GetBytes(parameter.Value ?? string.Empty);
-                Put(span, offset, parameter.IsFlag ? (uint)FileSystemParameterKind.Flag : (uint)FileSystemParameterKind.String);
+                var directory = parameter.DirectoryHandle;
+                var kind = directory is not null ? FileSystemParameterKind.Directory
+                    : parameter.IsFlag ? FileSystemParameterKind.Flag : FileSystemParameterKind.String;
+                Put(span, offset, (uint)kind);
                 Put(span, offset + 4, (uint)key.Length);
-                Put(span, offset + 8, (uint)value.Length);
+                Put(span, offset + 8, directory is null ? (uint)value.Length : sizeof(uint));
                 offset += 12;
                 key.CopyTo(span[offset..]);
                 offset += key.Length;
-                value.CopyTo(span[offset..]);
-                offset += value.Length;
+                if (directory is null)
+                {
+                    value.CopyTo(span[offset..]);
+                    offset += value.Length;
+                }
+                else
+                {
+                    Put(span, offset, Pass(directory));
+                    offset += sizeof(uint);
+                }
             }
         });
     }

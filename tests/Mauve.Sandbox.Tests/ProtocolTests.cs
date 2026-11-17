@@ -64,6 +64,64 @@ public sealed class ProtocolTests
         Assert.Equal("/", SpecRecords.Text(root, 4));
     }
 
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public void Root_directory_handle_is_sent_by_descriptor_index()
+    {
+        using var root = new SafeFileHandle(0, ownsHandle: false);
+        var spec = SandboxBuilder.Create("/bin/true")
+            .WithRootFileSystemHandle(root, SandboxMountOptions.ReadOnly | SandboxMountOptions.NoDevices)
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+        var passed = new List<SafeHandle>();
+
+        var records = SpecRecords.Read(SpecWriter.Write(spec, [], new Dictionary<int, SafeHandle>(), passed));
+        var entry = SpecRecords.Single(records, (ushort)SpecTag.RootFileSystemHandle);
+
+        Assert.Equal([root], passed);
+        Assert.Equal(LauncherProtocol.RootFileSystemReadOnly | LauncherProtocol.RootFileSystemNoDevices,
+            SpecRecords.U32(entry));
+        Assert.Equal(0U, SpecRecords.U32(entry, 4));
+        Assert.DoesNotContain(records, record => record.Tag == (ushort)SpecTag.RootFileSystem);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public void Directory_handle_mount_is_sent_by_descriptor_index()
+    {
+        using var directory = new SafeFileHandle(0, ownsHandle: false);
+        var spec = SandboxBuilderTests.Valid()
+            .AddMount(SandboxMount.BindDirectoryHandle(directory, "/workspace"))
+            .Build();
+        var passed = new List<SafeHandle>();
+
+        var records = SpecRecords.Read(SpecWriter.Write(spec, [], new Dictionary<int, SafeHandle>(), passed));
+        var mount = SpecRecords.Single(records, (ushort)SpecTag.Mount);
+
+        Assert.Equal([directory], passed);
+        Assert.Equal(7U, SpecRecords.U32(mount));
+        Assert.Equal(0U, SpecRecords.U32(mount, 8));
+        Assert.Equal("/workspace", Encoding.UTF8.GetString(mount, 32, 10));
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    public void Filesystem_directory_parameter_passes_a_descriptor_index()
+    {
+        using var directory = new SafeFileHandle(0, ownsHandle: false);
+        var spec = SandboxBuilderTests.Valid()
+            .AddMount(SandboxMount.FileSystem("overlay", "overlay",
+                [SandboxFileSystemParameter.Directory("lowerdir+", directory)], "/merged"))
+            .Build();
+        var passed = new List<SafeHandle>();
+
+        var records = SpecRecords.Read(SpecWriter.Write(spec, [], new Dictionary<int, SafeHandle>(), passed));
+        var mount = SpecRecords.Single(records, (ushort)SpecTag.Mount);
+        var parameterOffset = 32 + "/merged".Length + "overlay".Length + "overlay".Length;
+
+        Assert.Equal([directory], passed);
+        Assert.Equal(3U, SpecRecords.U32(mount, parameterOffset));
+        Assert.Equal(4U, SpecRecords.U32(mount, parameterOffset + 8));
+        Assert.Equal(0U, SpecRecords.U32(mount, parameterOffset + 12 + "lowerdir+".Length));
+    }
+
     [FeatureFact("FEAT-20", "FEAT-20-006")]
     public void Passed_descriptors_are_indexed_once_and_referenced_by_their_records()
     {

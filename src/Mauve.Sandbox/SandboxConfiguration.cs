@@ -50,7 +50,8 @@ public sealed class SandboxMount
         ulong size,
         string fileSystemType = "",
         IReadOnlyList<SandboxFileSystemParameter>? parameters = null,
-        bool allowRootTarget = false)
+        bool allowRootTarget = false,
+        SafeHandle? sourceHandle = null)
     {
         if (allowRootTarget)
         {
@@ -68,6 +69,7 @@ public sealed class SandboxMount
         Size = size;
         FileSystemType = fileSystemType;
         Parameters = parameters ?? [];
+        SourceHandle = sourceHandle;
     }
 
     internal int Type { get; }
@@ -87,6 +89,8 @@ public sealed class SandboxMount
 
     internal IReadOnlyList<SandboxFileSystemParameter> Parameters { get; }
 
+    internal SafeHandle? SourceHandle { get; }
+
     /// <summary>A tmpfs of <paramref name="sizeBytes"/> bytes.</summary>
     public static SandboxMount Tmpfs(string target, ulong sizeBytes, uint mode = 0x1ED, SandboxMountOptions options = SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices) =>
         new(1, target, string.Empty, options, RequireMode(mode), RequireSize(sizeBytes));
@@ -96,6 +100,31 @@ public sealed class SandboxMount
     {
         SandboxPaths.RequireAbsolute(source, nameof(source));
         return new(2, target, source, options, 0, 0);
+    }
+
+    /// <summary>
+    /// Mounts a caller-owned open directory without resolving its original pathname.
+    /// Requires root privilege; the handle must remain open until the launcher receives the specification.
+    /// Submounts are not included.
+    /// </summary>
+    public static SandboxMount BindDirectoryHandle(
+        SafeHandle directory,
+        string target,
+        SandboxMountOptions options = SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        if (directory.IsInvalid || directory.IsClosed)
+        {
+            throw new ArgumentException("The directory handle must be open and valid.", nameof(directory));
+        }
+
+        if ((options & ~(SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid |
+            SandboxMountOptions.NoDevices | SandboxMountOptions.NoExecute)) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options));
+        }
+
+        return new(7, target, string.Empty, options, 0, 0, sourceHandle: directory);
     }
 
     /// <summary>A procfs instance for the sandbox pid namespace.</summary>

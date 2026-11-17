@@ -86,6 +86,7 @@ public sealed class SandboxSpec
         WorkingDirectory = builder.WorkingDirectoryValue;
         Hostname = builder.HostnameValue;
         RootFileSystem = builder.RootFileSystemValue;
+        RootFileSystemHandle = builder.RootFileSystemHandleValue;
         RootFileSystemOptions = builder.RootFileSystemOptionsValue;
         ReadOnlyRoot = (RootFileSystemOptions & SandboxMountOptions.ReadOnly) != 0;
         RootFileSystemMount = builder.RootFileSystemMountValue;
@@ -155,6 +156,8 @@ public sealed class SandboxSpec
 
     /// <summary>The root filesystem directory used for create mode.</summary>
     public string? RootFileSystem { get; }
+
+    internal SafeHandle? RootFileSystemHandle { get; }
 
     /// <summary>True when the sandbox root is remounted read-only.</summary>
     public bool ReadOnlyRoot { get; }

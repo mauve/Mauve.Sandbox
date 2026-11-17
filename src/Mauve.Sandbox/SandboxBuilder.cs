@@ -85,6 +85,8 @@ public sealed class SandboxBuilder
 
     internal string? RootFileSystemValue { get; private set; }
 
+    internal SafeHandle? RootFileSystemHandleValue { get; private set; }
+
     internal SandboxMountOptions RootFileSystemOptionsValue { get; private set; }
 
     internal SandboxMount? RootFileSystemMountValue { get; private set; }
@@ -309,6 +311,29 @@ public sealed class SandboxBuilder
         }
 
         RootFileSystemValue = path;
+        RootFileSystemOptionsValue = options;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets a caller-owned open directory as the sandbox root. This requires
+    /// root privilege. The handle must remain open until the launcher receives
+    /// the specification. Submounts are not included.
+    /// </summary>
+    public SandboxBuilder WithRootFileSystemHandle(SafeHandle directory, SandboxMountOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        if (directory.IsInvalid || directory.IsClosed)
+        {
+            throw Reject("the root filesystem handle is invalid");
+        }
+
+        if ((options & ~(SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices | SandboxMountOptions.NoExecute)) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "Root filesystem options allow only read-only, nosuid, nodev, and noexec.");
+        }
+
+        RootFileSystemHandleValue = directory;
         RootFileSystemOptionsValue = options;
         return this;
     }
@@ -595,9 +620,16 @@ public sealed class SandboxBuilder
             return;
         }
 
-        if ((RootFileSystemValue is null) == (RootFileSystemMountValue is null))
+        var rootCount = (RootFileSystemValue is null ? 0 : 1) +
+            (RootFileSystemHandleValue is null ? 0 : 1) + (RootFileSystemMountValue is null ? 0 : 1);
+        if (rootCount != 1)
         {
-            throw Reject("exactly one rootfs path or root filesystem mount is required");
+            throw Reject("exactly one rootfs path, directory handle, or filesystem mount is required");
+        }
+
+        if (RootFileSystemHandleValue is { } rootHandle && (rootHandle.IsInvalid || rootHandle.IsClosed))
+        {
+            throw Reject("the root filesystem handle is invalid");
         }
 
         if ((NamespacesValue & SandboxNamespaces.Required) != SandboxNamespaces.Required)
@@ -642,7 +674,8 @@ public sealed class SandboxBuilder
             throw Reject("join mode requires a valid process handle and cgroup");
         }
 
-        if (RootFileSystemValue is not null || RootFileSystemMountValue is not null || MountsValue.Count != 0 || UserIdMapsValue.Count != 0 ||
+        if (RootFileSystemValue is not null || RootFileSystemHandleValue is not null || RootFileSystemMountValue is not null ||
+            MountsValue.Count != 0 || UserIdMapsValue.Count != 0 ||
             GroupIdMapsValue.Count != 0 || HostnameValue is not null || RootAdoptionValue is not null ||
             HooksValue.AfterNamespaces is not null || NetworkValue.Mode == 1 || NetworkValue.LoopbackUp)
         {

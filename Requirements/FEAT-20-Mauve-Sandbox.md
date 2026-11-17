@@ -132,21 +132,33 @@ instead of being skipped.
 
 ### FEAT-20-005 - Root filesystem, mounts, and exec reachability
 
-Create mode MUST require exactly one root filesystem: either an absolute
-caller-visible directory or a generic filesystem mount that becomes the sandbox
-root. A directory root filesystem MAY request read-only, nosuid, nodev, and
+Create mode MUST require exactly one root filesystem: an absolute
+caller-visible directory, a caller-owned directory descriptor, or a generic
+filesystem mount that becomes the sandbox root. A directory root filesystem MAY request read-only, nosuid, nodev, and
 noexec bind-mount restrictions; the launcher MUST apply them to the bound root
 before `pivot_root`. Non-root mounts MUST NOT target `/`. A policy whose default
 action does not allow `execve` MUST contain an unconditional `execve` allow rule.
+Root callers MAY provide a directory descriptor for the root or an ordered
+non-root mount. These descriptor mounts clone the pinned directory before
+namespace creation without including submounts. Directory descriptors are
+validated before namespace creation and are never exposed to the workload.
+Rootless descriptor mounts MUST fail with `MS-SANDBOX-0004`; callers retain
+ownership and keep handles open until specification transfer.
 
 **Acceptance:** builder and protocol tests reject a missing or duplicated rootfs,
 root mount targets for non-root mounts, unsupported rootfs option bits, and a
 policy that would block the final exec. A rootless launcher test observes
-read-only, nosuid, and nodev on the bind-mounted root.
+read-only, nosuid, and nodev on the bind-mounted root. Descriptor tests reject
+non-directories and rootless launches; privileged tests replace the source
+pathname and observe the pinned directory and read-only enforcement. An
+isolated nested-mount fixture verifies that neither descriptor mount type
+inherits submounts.
 
 **Security:** mount layout is explicit, only the dedicated root filesystem mount
 API can replace the sandbox root, and root bind-mount restrictions fail closed
-instead of being silently skipped.
+instead of being silently skipped. A descriptor prevents source pathname
+replacement from redirecting the mount, but does not prevent concurrent writes
+to the underlying directory; the caller must protect its contents.
 
 ### FEAT-20-006 - Descriptor and stdio exposure policy
 
@@ -328,19 +340,33 @@ socket-family rules and capability reduction.
 encode a bounded Linux new-mount-API mount: filesystem type `[a-z0-9._-]{1,64}`,
 parameter keys `[a-z0-9._+-]{1,64}`, values up to 4096 bytes without NUL, and at
 most 512 ordered parameters. The launcher MUST run `fsopen`, set a non-empty
-source plus each flag/string parameter with `fsconfig`, create and mount the
+source plus each flag, string or directory-descriptor parameter with `fsconfig`, create and mount the
 superblock, apply read-only/nosuid/nodev/noexec attributes, and `move_mount` the
 result to the target or make it the sandbox root. The serialized spec remains
 bounded at 256 KiB. Kernel `fsopen` ENODEV/ENOSYS MUST fail closed as
 unsupported.
+Directory parameters use caller-owned descriptors and `FSCONFIG_SET_FD`. They
+are validated as directories before namespace creation; at most 64 total
+descriptors can be passed. When any filesystem parameter is a directory
+descriptor, the launcher MUST create the detached mount before namespace
+creation as root, then attach it in the private mount namespace. Rootless
+callers MUST fail with `MS-SANDBOX-0004`; an unsupported filesystem or kernel
+MUST fail without falling back to path resolution. The caller retains the
+handles through specification transfer.
 
 **Acceptance:** protocol tests pin the filesystem mount wire layout and builder
 tests cover validation and root-path exclusivity. The opt-in rootless lane mounts
 an overlay root when the kernel and caller-supplied `userxattr` flag allow it.
+Descriptor parameter tests reject regular files and rootless launches; privileged
+tests create root and non-root overlays and exercise replacement of a pinned
+lower pathname.
 
-**Security:** path-valued parameters are resolved by the kernel in the launcher's
-mount namespace before `pivot_root`; callers must pass only reviewed
-caller-visible host paths.
+**Security:** path-valued parameters are resolved by the kernel before
+`pivot_root`; callers must pass only reviewed caller-visible host paths.
+Descriptor parameters prevent pathname replacement for those parameters but
+do not make other string parameters safe or prevent concurrent writes to the
+directories. Filesystems using descriptor parameters are created before
+namespace isolation, so callers must trust the filesystem type and options.
 
 ### FEAT-20-018 - File-operation mode
 
@@ -369,6 +395,32 @@ The privileged lane covers root identity mapping and privileged device nodes.
 the only code running after namespace creation and performs only enumerated,
 prevalidated operations with unrelated descriptors closed.
 
+### FEAT-20-019 - Bounded concurrent output capture
+
+`SandboxOutputCapture.CaptureAsync` MUST concurrently drain two distinct
+caller-owned readable streams, retain at most the specified positive number of
+bytes across them, and preserve the retained prefix of each stream. After the
+limit is reached it MUST continue draining and discard excess bytes, setting a
+truncation flag. Read failure MUST cancel the other reader and propagate the
+failure; caller cancellation MUST not return a successful partial result.
+Callers retain stream ownership and MUST supply streams whose asynchronous
+reads return promptly and honor cancellation of pending reads.
+
+`CapturePipesAsync` MUST accept two distinct Linux pipe read handles, take
+ownership after validating its arguments, and drain both without depending on
+the cancellation behavior of blocking .NET pipe streams. It MUST close both
+handles on completion, failure or cancellation, and reject non-pipe or
+non-readable descriptors.
+
+**Acceptance:** portable capture tests cover concurrent reads, separate stream
+contents, the shared limit, continued draining, invalid input, read failure and
+cancellation. Rootless launcher tests exercise real stdout/stderr pipes,
+including draining beyond the limit, cancellation while reads are pending, and
+rejection of a write-only pipe.
+
+**Security:** retained output is bounded and is never logged by the helper. No
+failed or cancelled capture is returned as a successful complete result.
+
 ## Metrics Impact
 
 **Instruments:** the `Mauve.Sandbox` meter adds `mauve.sandbox.launches`
@@ -393,7 +445,8 @@ cgroup, the same first observation records its peak memory and CPU time once.
 **Privacy / security / performance:** no executable, path, argument, or
 environment value is used as a tag; one increment and one record per launch,
 plus at most two cgroup records per managed-cgroup exit, read from cgroup files
-the library already owns.
+the library already owns. The output capture helper emits no metrics and does
+not log captured bytes.
 
 **Dashboards / alerts:** none defined yet; consumers MAY alert on non-`started`
 outcomes.
@@ -416,7 +469,10 @@ file-operation batch validation and encoding using the caller's effective
 UID/GID rather than fixed host IDs, seccomp export, Landlock policy
 encoding, managed-cgroup validation and accounting parsing, and the eBPF
 device and egress programs, which a test interpreter evaluates under the
-verifier's constraints (`BpfInterpreter`). The rootless lane runs with
+verifier's constraints (`BpfInterpreter`), and bounded stream capture.
+The rootless capture tests exercise real launcher pipes but do not establish
+descendant cleanup or the complete isolation policy.
+The rootless lane runs with
 `MAUVE_SANDBOX_ROOTLESS_TESTS=1` on a host that permits unprivileged user
 namespaces and includes Landlock enforcement; it also covers rootless
 file-operation batches and overlay root mounts where the host filesystem permits

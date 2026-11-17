@@ -109,6 +109,344 @@ public sealed class LauncherIntegrationTests
         Assert.Contains(SandboxErrorCodes.SpecRejected, outcomes);
     }
 
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public async Task Root_directory_handle_rejects_a_regular_file_before_namespaces()
+    {
+        using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
+        var spec = SandboxBuilder.Create("/bin/true")
+            .WithRootFileSystemHandle(file, SandboxMountOptions.None)
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+
+        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.NonRoot)]
+    public async Task Root_directory_handle_fails_closed_for_rootless_launches()
+    {
+        using var root = OpenDirectory(Path.GetTempPath());
+        var spec = SandboxBuilder.Create("/bin/true")
+            .WithRootFileSystemHandle(root, SandboxMountOptions.None)
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+
+        Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public async Task Directory_handle_mount_rejects_a_regular_file_before_namespaces()
+    {
+        using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
+        var spec = SandboxBuilderTests.Valid()
+            .AddMount(SandboxMount.BindDirectoryHandle(file, "/workspace"))
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+
+        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    public async Task Filesystem_directory_parameter_rejects_a_regular_file_before_namespaces()
+    {
+        using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
+        var spec = SandboxBuilderTests.Valid()
+            .AddMount(SandboxMount.FileSystem("overlay", "overlay",
+                [SandboxFileSystemParameter.Directory("lowerdir+", file)], "/merged"))
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+
+        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    public async Task Root_filesystem_directory_parameter_rejects_a_regular_file_before_namespaces()
+    {
+        using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
+        var spec = SandboxBuilder.Create("/bin/true")
+            .WithRootFileSystemMount("overlay", "overlay",
+                [SandboxFileSystemParameter.Directory("lowerdir+", file)])
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+
+        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017", Requires = SandboxTestLane.NonRoot)]
+    public async Task Filesystem_directory_parameters_fail_closed_for_rootless_launches()
+    {
+        using var directory = OpenDirectory(Path.GetTempPath());
+        var spec = SandboxBuilderTests.Valid()
+            .AddMount(SandboxMount.FileSystem("overlay", "overlay",
+                [SandboxFileSystemParameter.Directory("lowerdir+", directory)], "/merged"))
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+
+        Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017", Requires = SandboxTestLane.Privileged)]
+    public async Task Filesystem_directory_parameters_survive_source_path_replacement()
+    {
+        var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
+        var parent = Path.GetFullPath(Path.Combine("artifacts", "sandbox-overlay-fd", Guid.NewGuid().ToString("N")));
+        var root = Path.Combine(parent, "root");
+        var lower = Path.Combine(parent, "lower");
+        var original = Path.Combine(parent, "original");
+        var upper = Path.Combine(parent, "upper");
+        var work = Path.Combine(parent, "work");
+        _ = Directory.CreateDirectory(Path.Combine(root, "bin"));
+        _ = Directory.CreateDirectory(lower);
+        _ = Directory.CreateDirectory(upper);
+        _ = Directory.CreateDirectory(work);
+        try
+        {
+            File.Copy(shell, Path.Combine(root, "bin", "busybox"));
+            await File.WriteAllTextAsync(Path.Combine(lower, "value"), "pinned").ConfigureAwait(false);
+            using var rootHandle = OpenDirectory(root);
+            using var lowerHandle = OpenDirectory(lower);
+            using var upperHandle = OpenDirectory(upper);
+            using var workHandle = OpenDirectory(work);
+            Directory.Move(lower, original);
+            _ = Directory.CreateDirectory(lower);
+            await File.WriteAllTextAsync(Path.Combine(lower, "value"), "replacement").ConfigureAwait(false);
+
+            var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
+                    "read -r value < /merged/value; printf '%s' \"$value\"; echo output > /merged/result")
+                .WithRootFileSystemHandle(rootHandle, SandboxMountOptions.None)
+                .MapUserIds(0, 0)
+                .MapGroupIds(0, 0)
+                .WithIdentity(0, 0, allowRoot: true)
+                .AddMount(SandboxMount.FileSystem("overlay", "overlay",
+                [
+                    SandboxFileSystemParameter.Directory("lowerdir+", lowerHandle),
+                    SandboxFileSystemParameter.Directory("upperdir", upperHandle),
+                    SandboxFileSystemParameter.Directory("workdir", workHandle),
+                    SandboxFileSystemParameter.String("index", "off"),
+                ], "/merged"))
+                .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+                .WithSeccomp(SeccompPolicy.AllowAll)
+                .Build();
+            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            await using (sandbox.ConfigureAwait(false))
+            {
+                using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+                Assert.Equal(0, status.ExitCode);
+                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+            }
+
+            Assert.Equal("output\n", await File.ReadAllTextAsync(Path.Combine(upper, "result")).ConfigureAwait(false));
+            Assert.Equal("replacement", await File.ReadAllTextAsync(Path.Combine(lower, "value")).ConfigureAwait(false));
+            Assert.False(File.Exists(Path.Combine(original, "result")));
+        }
+        finally
+        {
+            Directory.Delete(parent, recursive: true);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017", Requires = SandboxTestLane.Privileged)]
+    public async Task Root_filesystem_mount_accepts_directory_parameters()
+    {
+        var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
+        var parent = Path.GetFullPath(Path.Combine("artifacts", "sandbox-overlay-root-fd", Guid.NewGuid().ToString("N")));
+        var lower = Path.Combine(parent, "lower");
+        var upper = Path.Combine(parent, "upper");
+        var work = Path.Combine(parent, "work");
+        _ = Directory.CreateDirectory(Path.Combine(lower, "bin"));
+        _ = Directory.CreateDirectory(upper);
+        _ = Directory.CreateDirectory(work);
+        try
+        {
+            File.Copy(shell, Path.Combine(lower, "bin", "busybox"));
+            await File.WriteAllTextAsync(Path.Combine(lower, "value"), "pinned").ConfigureAwait(false);
+            using var lowerHandle = OpenDirectory(lower);
+            using var upperHandle = OpenDirectory(upper);
+            using var workHandle = OpenDirectory(work);
+            var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
+                    "read -r value < /value; printf '%s' \"$value\"; echo output > /result")
+                .WithRootFileSystemMount("overlay", "overlay",
+                [
+                    SandboxFileSystemParameter.Directory("lowerdir+", lowerHandle),
+                    SandboxFileSystemParameter.Directory("upperdir", upperHandle),
+                    SandboxFileSystemParameter.Directory("workdir", workHandle),
+                    SandboxFileSystemParameter.String("index", "off"),
+                ])
+                .MapUserIds(0, 0)
+                .MapGroupIds(0, 0)
+                .WithIdentity(0, 0, allowRoot: true)
+                .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+                .WithSeccomp(SeccompPolicy.AllowAll)
+                .Build();
+            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            await using (sandbox.ConfigureAwait(false))
+            {
+                using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+                Assert.Equal(0, status.ExitCode);
+                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+            }
+
+            Assert.Equal("output\n", await File.ReadAllTextAsync(Path.Combine(upper, "result")).ConfigureAwait(false));
+            Assert.False(File.Exists(Path.Combine(lower, "result")));
+        }
+        finally
+        {
+            Directory.Delete(parent, recursive: true);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.NonRoot)]
+    public async Task Directory_handle_mount_fails_closed_for_rootless_launches()
+    {
+        using var directory = OpenDirectory(Path.GetTempPath());
+        var spec = SandboxBuilderTests.Valid()
+            .AddMount(SandboxMount.BindDirectoryHandle(directory, "/workspace"))
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+
+        Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Privileged)]
+    public async Task Directory_handle_mount_survives_path_replacement_and_is_read_only()
+    {
+        var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
+        var parent = Path.GetFullPath(Path.Combine("artifacts", "sandbox-mount-fd", Guid.NewGuid().ToString("N")));
+        var root = Path.Combine(parent, "root");
+        var source = Path.Combine(parent, "source");
+        var original = Path.Combine(parent, "original");
+        _ = Directory.CreateDirectory(Path.Combine(root, "bin"));
+        _ = Directory.CreateDirectory(source);
+        try
+        {
+            File.Copy(shell, Path.Combine(root, "bin", "busybox"));
+            await File.WriteAllTextAsync(Path.Combine(source, "value"), "pinned").ConfigureAwait(false);
+            using var directory = OpenDirectory(source);
+            using var rootHandle = OpenDirectory(root);
+            Directory.Move(source, original);
+            _ = Directory.CreateDirectory(source);
+            await File.WriteAllTextAsync(Path.Combine(source, "value"), "replacement").ConfigureAwait(false);
+
+            var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
+                    "read -r value < /workspace/value; printf '%s' \"$value\"; " +
+                    "if echo changed > /workspace/forbidden 2>/dev/null; then exit 2; fi")
+                .WithRootFileSystemHandle(rootHandle, SandboxMountOptions.None)
+                .MapUserIds(0, 0)
+                .MapGroupIds(0, 0)
+                .WithIdentity(0, 0, allowRoot: true)
+                .AddMount(SandboxMount.BindDirectoryHandle(directory, "/workspace"))
+                .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+                .WithSeccomp(SeccompPolicy.AllowAll)
+                .Build();
+            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            await using (sandbox.ConfigureAwait(false))
+            {
+                using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+                Assert.Equal(0, status.ExitCode);
+                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+            }
+
+            Assert.False(File.Exists(Path.Combine(original, "forbidden")));
+            Assert.Equal("replacement", await File.ReadAllTextAsync(Path.Combine(source, "value")).ConfigureAwait(false));
+        }
+        finally
+        {
+            Directory.Delete(parent, recursive: true);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Privileged | SandboxTestLane.DescriptorMountFixture)]
+    public async Task Descriptor_mounts_do_not_inherit_nested_mounts()
+    {
+        var fixture = Environment.GetEnvironmentVariable("MAUVE_SANDBOX_DESCRIPTOR_MOUNT_FIXTURE")!;
+        var root = Path.Combine(fixture, "root");
+        var workspace = Path.Combine(fixture, "workspace");
+        Assert.True(File.Exists(Path.Combine(root, "sub", "mounted")));
+        Assert.True(File.Exists(Path.Combine(workspace, "sub", "mounted")));
+        Assert.False(File.Exists(Path.Combine(root, "sub", "underlying")));
+        Assert.False(File.Exists(Path.Combine(workspace, "sub", "underlying")));
+
+        using var rootHandle = OpenDirectory(root);
+        using var workspaceHandle = OpenDirectory(workspace);
+        var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
+                "test -f /sub/underlying && test ! -e /sub/mounted && " +
+                "test -f /workspace/sub/underlying && test ! -e /workspace/sub/mounted")
+            .WithRootFileSystemHandle(rootHandle, SandboxMountOptions.None)
+            .MapUserIds(0, 0)
+            .MapGroupIds(0, 0)
+            .WithIdentity(0, 0, allowRoot: true)
+            .AddMount(SandboxMount.BindDirectoryHandle(workspaceHandle, "/workspace"))
+            .WithSeccomp(SeccompPolicy.AllowAll)
+            .Build();
+        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        await using (sandbox.ConfigureAwait(false))
+        {
+            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+            Assert.Equal(0, status.ExitCode);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Privileged)]
+    public async Task Root_directory_handle_survives_path_replacement_and_applies_read_only()
+    {
+        var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
+        var parent = Path.GetFullPath(Path.Combine("artifacts", "sandbox-root-fd", Guid.NewGuid().ToString("N")));
+        var root = Path.Combine(parent, "root");
+        var original = Path.Combine(parent, "original");
+        _ = Directory.CreateDirectory(Path.Combine(root, "bin"));
+        try
+        {
+            File.Copy(shell, Path.Combine(root, "bin", "busybox"));
+            await File.WriteAllTextAsync(Path.Combine(root, "value"), "pinned").ConfigureAwait(false);
+            using var handle = OpenDirectory(root);
+            Directory.Move(root, original);
+            _ = Directory.CreateDirectory(root);
+            await File.WriteAllTextAsync(Path.Combine(root, "value"), "replacement").ConfigureAwait(false);
+
+            var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
+                    "read -r value < /value; printf '%s' \"$value\"; if echo changed > /forbidden 2>/dev/null; then exit 2; fi")
+                .WithRootFileSystemHandle(handle, SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid |
+                    SandboxMountOptions.NoDevices)
+                .MapUserIds(0, 0)
+                .MapGroupIds(0, 0)
+                .WithIdentity(0, 0, allowRoot: true)
+                .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+                .WithSeccomp(SeccompPolicy.AllowAll)
+                .Build();
+            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            await using (sandbox.ConfigureAwait(false))
+            {
+                using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+                Assert.Equal(0, status.ExitCode);
+                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+            }
+
+            Assert.False(File.Exists(Path.Combine(original, "forbidden")));
+            Assert.Equal("replacement", await File.ReadAllTextAsync(Path.Combine(root, "value")).ConfigureAwait(false));
+        }
+        finally
+        {
+            Directory.Delete(parent, recursive: true);
+        }
+    }
+
     [FeatureFact("FEAT-20", "FEAT-20-001")]
     public async Task Launcher_with_a_mismatched_digest_is_never_executed()
     {
@@ -203,6 +541,93 @@ public sealed class LauncherIntegrationTests
         finally
         {
             await sandbox.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-019", Requires = SandboxTestLane.Rootless)]
+    public async Task Rootless_capture_drains_both_workload_pipes_after_the_limit()
+    {
+        var spec = SandboxBuilderTests.Valid(
+                "/bin/sh",
+                "-c",
+                "i=0; while [ \"$i\" -lt 4096 ]; do printf 0123456789abcdef; printf fedcba9876543210 >&2; i=$((i+1)); done")
+            .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .WithStandardError(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .Build();
+
+        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        await using (sandbox.ConfigureAwait(false))
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+            var result = await SandboxOutputCapture.CapturePipesAsync(
+                sandbox.TakePipe(1), sandbox.TakePipe(2), 4096, timeout.Token).ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+
+            Assert.Equal(0, status.ExitCode);
+            Assert.True(result.Truncated);
+            Assert.Equal(4096, result.StandardOutput.Length + result.StandardError.Length);
+            Assert.Equal(
+                [.. Enumerable.Range(0, result.StandardOutput.Length).Select(index => "0123456789abcdef"u8[index % 16])],
+                result.StandardOutput.ToArray());
+            Assert.Equal(
+                [.. Enumerable.Range(0, result.StandardError.Length).Select(index => "fedcba9876543210"u8[index % 16])],
+                result.StandardError.ToArray());
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-019", Requires = SandboxTestLane.Rootless)]
+    public async Task Rootless_capture_cancels_pending_pipe_reads_and_closes_handles()
+    {
+        var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "read value || :")
+            .WithStandardInput(SandboxDescriptor.Pipe(SandboxPipeDirection.ToSandbox))
+            .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .WithStandardError(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .Build();
+
+        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        await using (sandbox.ConfigureAwait(false))
+        {
+            using var input = sandbox.TakePipe(0);
+            var output = sandbox.TakePipe(1);
+            var error = sandbox.TakePipe(2);
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                SandboxOutputCapture.CapturePipesAsync(output, error, 4096, cancellation.Token)
+                    .WaitAsync(TimeSpan.FromSeconds(1))).ConfigureAwait(false);
+
+            Assert.True(output.IsClosed);
+            Assert.True(error.IsClosed);
+            input.Dispose();
+            var status = await sandbox.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            Assert.Equal(0, status.ExitCode);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-019", Requires = SandboxTestLane.Rootless)]
+    public async Task Rootless_capture_rejects_a_pipe_write_handle()
+    {
+        var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "read value || :")
+            .WithStandardInput(SandboxDescriptor.Pipe(SandboxPipeDirection.ToSandbox))
+            .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .Build();
+
+        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        await using (sandbox.ConfigureAwait(false))
+        {
+            using var input = sandbox.TakePipe(0);
+            using var output = sandbox.TakePipe(1);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+            _ = await Assert.ThrowsAsync<ArgumentException>(() =>
+                SandboxOutputCapture.CapturePipesAsync(input, output, 4096, timeout.Token)).ConfigureAwait(false);
+
+            Assert.True(input.IsClosed);
+            Assert.True(output.IsClosed);
+            var status = await sandbox.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            Assert.Equal(0, status.ExitCode);
         }
     }
 

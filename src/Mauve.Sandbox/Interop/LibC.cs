@@ -32,6 +32,7 @@ internal static unsafe partial class LibC
     public const int ShutdownReadWrite = 2;
 
     public const int OReadOnly = 0;
+    public const int OAccessMode = 3;
     public const int OWriteOnly = 1;
     public const int OReadWrite = 2;
     public const int OCreate = 0x40;
@@ -39,9 +40,13 @@ internal static unsafe partial class LibC
     public const int ONoControllingTerminal = 0x100;
     public const int OTruncate = 0x200;
     public const int OAppend = 0x400;
+    public const int ONonblock = 0x800;
     public const int OCloexec = 0x80000;
 
+    public const int FGetFileStatusFlags = 3;
+    public const int FSetFileStatusFlags = 4;
     public const int FDuplicateCloexec = 1030;
+    public const int FGetPipeSize = 1032;
 
     public const short PollIn = 0x0001;
     public const short PollError = 0x0008;

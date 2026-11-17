@@ -24,6 +24,9 @@ internal enum SandboxTestLane
 
     /// <summary>A non-root caller (scenarios that rootless-mode validation rejects for uid 0).</summary>
     NonRoot = 16,
+
+    /// <summary>Caller-provisioned nested-mount fixture in an isolated mount namespace.</summary>
+    DescriptorMountFixture = 32,
 }
 
 internal static class SandboxTestEnvironment
@@ -51,6 +54,12 @@ internal static class SandboxTestEnvironment
         if (lanes.HasFlag(SandboxTestLane.NonRoot) && RunningAsRoot.Value)
         {
             return "Requires a non-root caller; this scenario only applies to rootless sandboxes.";
+        }
+
+        if (lanes.HasFlag(SandboxTestLane.DescriptorMountFixture) &&
+            string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MAUVE_SANDBOX_DESCRIPTOR_MOUNT_FIXTURE")))
+        {
+            return "Requires MAUVE_SANDBOX_DESCRIPTOR_MOUNT_FIXTURE in an isolated mount namespace.";
         }
 
         if (lanes.HasFlag(SandboxTestLane.Landlock) && LandlockPolicy.QueryAbiVersion() < 1)

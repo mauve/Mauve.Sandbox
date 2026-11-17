@@ -160,7 +160,8 @@ enum ms_spec_tag {
     MS_TAG_ROOTFS_MOUNT = 27,
     MS_TAG_MODE = 28,
     MS_TAG_OPERATION_DIRECTORY = 29,
-    MS_TAG_FILE_OPERATION = 30
+    MS_TAG_FILE_OPERATION = 30,
+    MS_TAG_ROOTFS_FD = 31
 };
 
 enum ms_spec_mode { MS_MODE_PROCESS = 0, MS_MODE_FILE_OPERATIONS = 1 };
@@ -197,10 +198,11 @@ enum ms_mount_type {
     MS_MOUNT_PROC = 3,
     MS_MOUNT_DEVICES = 4,
     MS_MOUNT_SYMLINK = 5,
-    MS_MOUNT_FILESYSTEM = 6
+    MS_MOUNT_FILESYSTEM = 6,
+    MS_MOUNT_DIRECTORY_FD = 7
 };
 
-enum ms_fs_parameter_kind { MS_FS_PARAM_FLAG = 1, MS_FS_PARAM_STRING = 2 };
+enum ms_fs_parameter_kind { MS_FS_PARAM_FLAG = 1, MS_FS_PARAM_STRING = 2, MS_FS_PARAM_DIRECTORY = 3 };
 
 enum ms_file_operation_kind {
     MS_OP_CHOWN = 1,

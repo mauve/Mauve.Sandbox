@@ -93,6 +93,7 @@ internal enum SpecTag : ushort
     Mode = 28,
     OperationDirectory = 29,
     FileOperation = 30,
+    RootFileSystemHandle = 31,
 }
 
 internal enum SpecMode : uint
@@ -116,12 +117,14 @@ internal enum MountType : uint
     Devices = 4,
     Symlink = 5,
     FileSystem = 6,
+    DirectoryFileDescriptor = 7,
 }
 
 internal enum FileSystemParameterKind : uint
 {
     Flag = 1,
     String = 2,
+    Directory = 3,
 }
 
 internal enum FileOperationKind : uint

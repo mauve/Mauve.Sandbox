@@ -77,6 +77,9 @@
 #ifndef SYS_move_mount
 #define SYS_move_mount 429
 #endif
+#ifndef SYS_open_tree
+#define SYS_open_tree 428
+#endif
 #ifndef SYS_copy_file_range
 #define SYS_copy_file_range 326
 #endif
@@ -147,6 +150,9 @@
 #ifndef MOVE_MOUNT_F_EMPTY_PATH
 #define MOVE_MOUNT_F_EMPTY_PATH 0x00000004U
 #endif
+#ifndef MOVE_MOUNT_T_EMPTY_PATH
+#define MOVE_MOUNT_T_EMPTY_PATH 0x00000040U
+#endif
 #ifndef MOUNT_ATTR_RDONLY
 #define MOUNT_ATTR_RDONLY 0x00000001ULL
 #endif
@@ -176,6 +182,7 @@ struct mount_entry {
     uint32_t type;
     uint32_t flags;
     uint32_t mode;
+    int tree_fd;
     uint64_t size;
     const char *target;
     const char *source;
@@ -185,6 +192,7 @@ struct mount_entry {
         uint32_t kind;
         const char *key;
         const char *value;
+        uint32_t directory_fd;
     } parameters[MAX_FS_PARAMETERS];
 };
 
@@ -273,6 +281,7 @@ struct spec {
     const char *hostname;
     const char *rootfs;
     uint32_t rootfs_flags;
+    uint32_t rootfs_fd;
     bool has_root_adoption;
     uint32_t root_adoption;
     const char *root_adoption_path;
@@ -308,6 +317,7 @@ struct spec {
 
 static int control_fd = -1;
 static int status_fd = -1;
+static int root_tree_fd = -1;
 static bool stderr_available = true;
 static unsigned int current_stage = MS_STAGE_PROTOCOL;
 static struct spec spec;
@@ -795,6 +805,7 @@ static void read_mount_entry(struct reader *reader, struct mount_entry *entry, b
     entry->type = read_u32(reader);
     entry->flags = read_u32(reader);
     entry->mode = read_u32(reader);
+    entry->tree_fd = -1;
     uint32_t target_length = read_u32(reader);
     entry->size = read_u64(reader);
     uint32_t source_length = read_u32(reader);
@@ -811,17 +822,27 @@ static void read_mount_entry(struct reader *reader, struct mount_entry *entry, b
         uint32_t key_length = read_u32(reader);
         uint32_t value_length = read_u32(reader);
         parameter->key = read_string(reader, key_length, false);
-        parameter->value = read_string(reader, value_length, true);
-        if ((parameter->kind != MS_FS_PARAM_FLAG && parameter->kind != MS_FS_PARAM_STRING) ||
+        if (parameter->kind == MS_FS_PARAM_DIRECTORY) {
+            if (value_length != sizeof(uint32_t)) {
+                reject_spec("invalid filesystem directory descriptor");
+            }
+            parameter->directory_fd = read_u32(reader);
+            parameter->value = "";
+        } else {
+            parameter->value = read_string(reader, value_length, true);
+        }
+        if ((parameter->kind != MS_FS_PARAM_FLAG && parameter->kind != MS_FS_PARAM_STRING &&
+             parameter->kind != MS_FS_PARAM_DIRECTORY) ||
             !valid_fs_key(parameter->key) ||
             (parameter->kind == MS_FS_PARAM_FLAG && parameter->value[0] != '\0')) {
             reject_spec("invalid filesystem parameter");
         }
     }
-    if (entry->type < MS_MOUNT_TMPFS || entry->type > MS_MOUNT_FILESYSTEM ||
+    if (entry->type < MS_MOUNT_TMPFS || entry->type > MS_MOUNT_DIRECTORY_FD ||
         (entry->flags & ~(uint32_t)(MS_MOUNT_READONLY | MS_MOUNT_NOSUID | MS_MOUNT_NODEV |
                                     MS_MOUNT_NOEXEC | MS_MOUNT_RECURSIVE)) != 0 ||
-        entry->mode > 07777U || !valid_absolute_path(entry->target) || (!root_mount && strcmp(entry->target, "/") == 0) ||
+        entry->mode > 07777U || (root_mount && entry->type != MS_MOUNT_FILESYSTEM) ||
+        !valid_absolute_path(entry->target) || (!root_mount && strcmp(entry->target, "/") == 0) ||
         (root_mount && strcmp(entry->target, "/") != 0)) {
         reject_spec("invalid mount");
     }
@@ -834,6 +855,10 @@ static void read_mount_entry(struct reader *reader, struct mount_entry *entry, b
     } else if (entry->fs_type[0] != '\0' || entry->parameter_count != 0 || needs_source != (entry->source[0] != '\0') ||
         (entry->type == MS_MOUNT_BIND && !valid_absolute_path(entry->source))) {
         reject_spec("invalid mount source");
+    }
+    if (entry->type == MS_MOUNT_DIRECTORY_FD &&
+        ((entry->flags & MS_MOUNT_RECURSIVE) != 0 || entry->size != 0)) {
+        reject_spec("invalid directory descriptor mount");
     }
     if ((entry->type == MS_MOUNT_TMPFS || entry->type == MS_MOUNT_DEVICES) &&
         (entry->size == 0 || entry->size > (UINT64_C(1) << 40))) {
@@ -1008,6 +1033,7 @@ static void parse_spec(const uint8_t *payload, size_t length)
     set_stage(MS_STAGE_SPEC);
     memset(&spec, 0, sizeof(spec));
     spec.cgroup_fd = MS_NO_INDEX;
+    spec.rootfs_fd = MS_NO_INDEX;
     spec.network_fd = MS_NO_INDEX;
     spec.join_fd = MS_NO_INDEX;
     spec.mode = MS_MODE_PROCESS;
@@ -1110,6 +1136,16 @@ static void parse_spec(const uint8_t *payload, size_t length)
             spec.rootfs_flags = read_u32(&record);
             spec.rootfs = read_rest(&record, false);
             break;
+        case MS_TAG_ROOTFS_FD:
+            if (spec.rootfs_fd != MS_NO_INDEX) {
+                reject_spec("duplicate root filesystem descriptor");
+            }
+            spec.rootfs_flags = read_u32(&record);
+            spec.rootfs_fd = read_u32(&record);
+            if (spec.rootfs_fd == MS_NO_INDEX) {
+                reject_spec("invalid root filesystem descriptor index");
+            }
+            break;
         case MS_TAG_ROOT_ADOPTION:
             spec.has_root_adoption = true;
             spec.root_adoption = read_u32(&record);
@@ -1195,6 +1231,16 @@ static void require_index(uint32_t index, const char *message)
     passed_fd_used[index] = true;
 }
 
+static void require_mount_parameter_indices(const struct mount_entry *entry)
+{
+    for (size_t index = 0; index < entry->parameter_count; index++) {
+        const struct fs_parameter *parameter = &entry->parameters[index];
+        if (parameter->kind == MS_FS_PARAM_DIRECTORY) {
+            require_index(parameter->directory_fd, "invalid filesystem directory descriptor index");
+        }
+    }
+}
+
 static bool id_is_mapped(const struct id_map *maps, size_t count, uint32_t id)
 {
     for (size_t index = 0; index < count; index++) {
@@ -1214,6 +1260,7 @@ static void validate_spec(void)
     set_stage(MS_STAGE_SPEC);
     if (spec.mode == MS_MODE_FILE_OPERATIONS) {
         if (spec.executable != NULL || spec.argument_count != 0 || spec.has_seccomp || spec.rootfs != NULL ||
+            spec.rootfs_fd != MS_NO_INDEX ||
             spec.has_rootfs_mount || spec.mount_count != 0 || spec.fd_count != 0 || spec.cgroup_fd != MS_NO_INDEX ||
             spec.join_fd != MS_NO_INDEX || spec.has_landlock || spec.landlock_path_count != 0 ||
             spec.landlock_port_count != 0 || spec.network_fd != MS_NO_INDEX || spec.has_identity ||
@@ -1283,6 +1330,9 @@ static void validate_spec(void)
     if (spec.cgroup_fd != MS_NO_INDEX) {
         require_index(spec.cgroup_fd, "invalid cgroup descriptor index");
     }
+    if (spec.rootfs_fd != MS_NO_INDEX) {
+        require_index(spec.rootfs_fd, "invalid root filesystem descriptor index");
+    }
     for (size_t index = 0; index < spec.fd_count; index++) {
         if (spec.fds[index].kind == MS_FD_PASSED) {
             require_index(spec.fds[index].source, "invalid passed descriptor index");
@@ -1303,15 +1353,19 @@ static void validate_spec(void)
 
     if (is_join_mode()) {
         require_index(spec.join_fd, "invalid join descriptor index");
-        if (spec.cgroup_fd == MS_NO_INDEX || spec.rootfs != NULL || spec.has_rootfs_mount || spec.mount_count != 0 ||
+        if (spec.cgroup_fd == MS_NO_INDEX || spec.rootfs != NULL || spec.rootfs_fd != MS_NO_INDEX ||
+            spec.has_rootfs_mount || spec.mount_count != 0 ||
             spec.uid_map_count != 0 || spec.gid_map_count != 0 || spec.hostname != NULL ||
             spec.has_root_adoption || (spec.barriers & MS_BARRIER_AFTER_NAMESPACES) != 0 ||
             spec.network_mode == MS_NETWORK_JOIN || (spec.network_flags & MS_NETWORK_LOOPBACK_UP) != 0) {
             reject_spec("join mode accepts only process-level settings and a cgroup");
         }
     } else {
-        if ((spec.rootfs == NULL) == !spec.has_rootfs_mount || (spec.rootfs != NULL && !valid_absolute_path(spec.rootfs))) {
-            reject_spec("exactly one absolute rootfs or root filesystem mount is required");
+        unsigned int roots = (spec.rootfs != NULL ? 1U : 0U) +
+                             (spec.rootfs_fd != MS_NO_INDEX ? 1U : 0U) +
+                             (spec.has_rootfs_mount ? 1U : 0U);
+        if (roots != 1U || (spec.rootfs != NULL && !valid_absolute_path(spec.rootfs))) {
+            reject_spec("exactly one root filesystem path, descriptor, or mount is required");
         }
         if ((spec.namespaces & (MS_NS_USER | MS_NS_MOUNT | MS_NS_PID)) !=
             (MS_NS_USER | MS_NS_MOUNT | MS_NS_PID)) {
@@ -1337,8 +1391,15 @@ static void validate_spec(void)
                 reject_spec("invalid root adoption");
             }
         }
+        if (spec.has_rootfs_mount) {
+            require_mount_parameter_indices(&spec.rootfs_mount);
+        }
         for (size_t index = 0; index < spec.mount_count; index++) {
             const struct mount_entry *entry = &spec.mounts[index];
+            require_mount_parameter_indices(entry);
+            if (entry->type == MS_MOUNT_DIRECTORY_FD) {
+                require_index(entry->mode, "invalid mount directory descriptor index");
+            }
             if (entry->type == MS_MOUNT_SYMLINK && (entry->flags != 0 || entry->mode != 0 || entry->size != 0)) {
                 reject_spec("symlink entries take no flags");
             }
@@ -1664,6 +1725,16 @@ static int open_device(uint32_t kind, uint32_t access)
     return descriptor;
 }
 
+static void validate_mount_parameter_descriptors(const struct mount_entry *entry)
+{
+    for (size_t index = 0; index < entry->parameter_count; index++) {
+        const struct fs_parameter *parameter = &entry->parameters[index];
+        if (parameter->kind == MS_FS_PARAM_DIRECTORY) {
+            validate_operation_directory(passed_fds[parameter->directory_fd]);
+        }
+    }
+}
+
 static void prepare_descriptors(void)
 {
     set_stage(MS_STAGE_DESCRIPTORS);
@@ -1688,6 +1759,18 @@ static void prepare_descriptors(void)
     }
     if (spec.network_fd != MS_NO_INDEX) {
         validate_network_descriptor(passed_fds[spec.network_fd]);
+    }
+    if (spec.rootfs_fd != MS_NO_INDEX) {
+        validate_operation_directory(passed_fds[spec.rootfs_fd]);
+    }
+    for (size_t index = 0; index < spec.mount_count; index++) {
+        if (spec.mounts[index].type == MS_MOUNT_DIRECTORY_FD) {
+            validate_operation_directory(passed_fds[spec.mounts[index].mode]);
+        }
+        validate_mount_parameter_descriptors(&spec.mounts[index]);
+    }
+    if (spec.has_rootfs_mount) {
+        validate_mount_parameter_descriptors(&spec.rootfs_mount);
     }
     for (size_t index = 0; index < spec.operation_directory_count; index++) {
         validate_operation_directory(passed_fds[spec.operation_directories[index]]);
@@ -1969,6 +2052,16 @@ static uint64_t mount_attributes(uint32_t flags)
     return result;
 }
 
+static bool has_directory_parameters(const struct mount_entry *entry)
+{
+    for (size_t index = 0; index < entry->parameter_count; index++) {
+        if (entry->parameters[index].kind == MS_FS_PARAM_DIRECTORY) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static int create_filesystem_mount(const struct mount_entry *entry)
 {
     int context = (int)syscall(SYS_fsopen, entry->fs_type, FSOPEN_CLOEXEC);
@@ -1984,9 +2077,11 @@ static int create_filesystem_mount(const struct mount_entry *entry)
     }
     for (size_t index = 0; index < entry->parameter_count; index++) {
         const struct fs_parameter *parameter = &entry->parameters[index];
-        int command = parameter->kind == MS_FS_PARAM_FLAG ? FSCONFIG_SET_FLAG : FSCONFIG_SET_STRING;
-        const char *value = parameter->kind == MS_FS_PARAM_FLAG ? NULL : parameter->value;
-        if (syscall(SYS_fsconfig, context, command, parameter->key, value, 0) != 0) {
+        int command = parameter->kind == MS_FS_PARAM_FLAG ? FSCONFIG_SET_FLAG
+            : parameter->kind == MS_FS_PARAM_DIRECTORY ? FSCONFIG_SET_FD : FSCONFIG_SET_STRING;
+        const char *value = parameter->kind == MS_FS_PARAM_STRING ? parameter->value : NULL;
+        int auxiliary = parameter->kind == MS_FS_PARAM_DIRECTORY ? passed_fds[parameter->directory_fd] : 0;
+        if (syscall(SYS_fsconfig, context, command, parameter->key, value, auxiliary) != 0) {
             fail("set filesystem parameter");
         }
     }
@@ -2180,14 +2275,27 @@ static void apply_mount(int root, const struct mount_entry *entry)
     }
     case MS_MOUNT_FILESYSTEM: {
         target = ensure_target(root, entry->target, TARGET_DIRECTORY);
-        descriptor_path(target, path, sizeof(path));
-        int mounted = create_filesystem_mount(entry);
-        if (syscall(SYS_move_mount, mounted, "", AT_FDCWD, path, MOVE_MOUNT_F_EMPTY_PATH) != 0) {
+        int mounted = entry->tree_fd >= 0 ? entry->tree_fd : create_filesystem_mount(entry);
+        if (syscall(SYS_move_mount, mounted, "", target, "",
+                    MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0) {
             fail("move filesystem mount");
         }
         (void)close(mounted);
         break;
     }
+    case MS_MOUNT_DIRECTORY_FD:
+        target = ensure_target(root, entry->target, TARGET_DIRECTORY);
+        if (syscall(SYS_move_mount, entry->tree_fd, "", target, "",
+                    MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0) {
+            fail("attach directory descriptor mount");
+        }
+        (void)close(entry->tree_fd);
+        if (flags != 0) {
+            (void)close(target);
+            target = ensure_target(root, entry->target, TARGET_DIRECTORY);
+            restrict_bind_mount(target, flags);
+        }
+        break;
     default:
         create_symlink(root, entry);
         return;
@@ -2254,7 +2362,12 @@ static void prepare_root(void)
     }
     adopt_root_if_needed();
     int root;
-    if (spec.has_rootfs_mount) {
+    if (spec.has_rootfs_mount && spec.rootfs_mount.tree_fd >= 0) {
+        root = spec.rootfs_mount.tree_fd;
+        if (syscall(SYS_move_mount, root, "", AT_FDCWD, "/", MOVE_MOUNT_F_EMPTY_PATH) != 0) {
+            fail("attach root filesystem mount");
+        }
+    } else if (spec.has_rootfs_mount) {
         int mounted = create_filesystem_mount(&spec.rootfs_mount);
         char mountpoint[64];
         int written = snprintf(mountpoint, sizeof(mountpoint), ".mauve-sandbox-root-%ld", (long)getpid());
@@ -2272,6 +2385,11 @@ static void prepare_root(void)
         root = open(mountpoint, O_PATH | O_DIRECTORY | O_CLOEXEC);
         if (root < 0) {
             fail("open mounted rootfs");
+        }
+    } else if (spec.rootfs_fd != MS_NO_INDEX) {
+        root = root_tree_fd;
+        if (root < 0 || syscall(SYS_move_mount, root, "", AT_FDCWD, "/", MOVE_MOUNT_F_EMPTY_PATH) != 0) {
+            fail("attach root filesystem descriptor");
         }
     } else {
         char root_path[PATH_MAX];
@@ -3273,6 +3391,45 @@ static _Noreturn void run_setup(int namespace_write, int mapping_read)
         }
     }
     report_stage(MS_STAGE_NAMESPACES);
+    if (spec.rootfs_fd != MS_NO_INDEX) {
+        if (!running_as_root) {
+            fail_with(MS_FAILURE_UNSUPPORTED, EPERM, "root filesystem descriptors require root privilege");
+        }
+        root_tree_fd = (int)syscall(SYS_open_tree, passed_fds[spec.rootfs_fd], "",
+                                    OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH);
+        if (root_tree_fd < 0) {
+            fail("clone root filesystem descriptor");
+        }
+    }
+    for (size_t index = 0; index < spec.mount_count; index++) {
+        struct mount_entry *entry = &spec.mounts[index];
+        if (entry->type != MS_MOUNT_DIRECTORY_FD) {
+            continue;
+        }
+        if (!running_as_root) {
+            fail_with(MS_FAILURE_UNSUPPORTED, EPERM, "directory descriptor mounts require root privilege");
+        }
+        entry->tree_fd = (int)syscall(SYS_open_tree, passed_fds[entry->mode], "",
+                                      OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH);
+        if (entry->tree_fd < 0) {
+            fail("clone directory descriptor mount");
+        }
+    }
+    if (spec.has_rootfs_mount && has_directory_parameters(&spec.rootfs_mount)) {
+        if (!running_as_root) {
+            fail_with(MS_FAILURE_UNSUPPORTED, EPERM, "filesystem directory descriptors require root privilege");
+        }
+        spec.rootfs_mount.tree_fd = create_filesystem_mount(&spec.rootfs_mount);
+    }
+    for (size_t index = 0; index < spec.mount_count; index++) {
+        struct mount_entry *entry = &spec.mounts[index];
+        if (entry->type == MS_MOUNT_FILESYSTEM && has_directory_parameters(entry)) {
+            if (!running_as_root) {
+                fail_with(MS_FAILURE_UNSUPPORTED, EPERM, "filesystem directory descriptors require root privilege");
+            }
+            entry->tree_fd = create_filesystem_mount(entry);
+        }
+    }
     if (unshare(unshare_flags()) != 0) {
         fail("create namespaces");
     }
@@ -3305,6 +3462,20 @@ static _Noreturn void run_setup(int namespace_write, int mapping_read)
         (void)close(go_pipe[1]);
         status_fd = status_pipe[1];
         run_workload(go_pipe[0]);
+    }
+    if (root_tree_fd >= 0) {
+        (void)close(root_tree_fd);
+        root_tree_fd = -1;
+    }
+    if (spec.has_rootfs_mount && spec.rootfs_mount.tree_fd >= 0) {
+        (void)close(spec.rootfs_mount.tree_fd);
+        spec.rootfs_mount.tree_fd = -1;
+    }
+    for (size_t index = 0; index < spec.mount_count; index++) {
+        if (spec.mounts[index].tree_fd >= 0) {
+            (void)close(spec.mounts[index].tree_fd);
+            spec.mounts[index].tree_fd = -1;
+        }
     }
     (void)close(status_pipe[1]);
     (void)close(go_pipe[0]);

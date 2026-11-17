@@ -181,6 +181,35 @@ public sealed class SandboxBuilderTests
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => Valid().WithRootFileSystem("/", SandboxMountOptions.Recursive));
     }
 
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public void Root_directory_handle_is_exclusive_and_must_remain_open()
+    {
+        using var root = new SafeFileHandle(0, ownsHandle: false);
+        var builder = SandboxBuilder.Create("/bin/true")
+            .WithRootFileSystemHandle(root, SandboxMountOptions.ReadOnly)
+            .WithSeccomp(SeccompPolicy.AllowAll);
+        var spec = builder.Build();
+
+        Assert.Null(spec.RootFileSystem);
+        Assert.True(spec.ReadOnlyRoot);
+        Assert.Contains("exactly one", Assert.Throws<SandboxException>(
+            () => builder.WithRootFileSystem("/").Build()).Detail, StringComparison.Ordinal);
+        root.Dispose();
+        _ = Assert.Throws<SandboxException>(() =>
+            SandboxBuilder.Create("/bin/true").WithRootFileSystemHandle(root, SandboxMountOptions.None));
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public void Directory_handle_mount_rejects_closed_handles_and_recursive_mounts()
+    {
+        using var directory = new SafeFileHandle(0, ownsHandle: false);
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SandboxMount.BindDirectoryHandle(directory, "/workspace", SandboxMountOptions.Recursive));
+        _ = Assert.Throws<ArgumentException>(() => SandboxMount.BindDirectoryHandle(directory, "/"));
+        directory.Dispose();
+        _ = Assert.Throws<ArgumentException>(() => SandboxMount.BindDirectoryHandle(directory, "/workspace"));
+    }
+
     [FeatureFact("FEAT-20", "FEAT-20-017")]
     public void Filesystem_mounts_validate_type_keys_parameters_and_root_exclusivity()
     {
@@ -201,6 +230,15 @@ public sealed class SandboxBuilderTests
         Assert.Contains("exactly one", Assert.Throws<SandboxException>(() => Valid().WithRootFileSystemMount("tmpfs", string.Empty, []).Build()).Detail, StringComparison.Ordinal);
         _ = Assert.ThrowsAny<ArgumentException>(() => SandboxMount.FileSystem("Overlay", string.Empty, [], "/merged"));
         _ = Assert.ThrowsAny<ArgumentException>(() => SandboxFileSystemParameter.Flag("lowerdir/"));
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    public void Filesystem_directory_parameter_requires_a_valid_handle()
+    {
+        using var directory = new SafeFileHandle(0, ownsHandle: false);
+        _ = Assert.Throws<ArgumentException>(() => SandboxFileSystemParameter.Directory("invalid/key", directory));
+        directory.Dispose();
+        _ = Assert.Throws<ArgumentException>(() => SandboxFileSystemParameter.Directory("lowerdir+", directory));
     }
 
     [FeatureFact("FEAT-20", "FEAT-20-018")]
