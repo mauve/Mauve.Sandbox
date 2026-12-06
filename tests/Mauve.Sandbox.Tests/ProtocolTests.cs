@@ -102,6 +102,24 @@ public sealed class ProtocolTests
         Assert.Equal("/workspace", Encoding.UTF8.GetString(mount, 32, 10));
     }
 
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public void File_handle_mount_is_sent_by_descriptor_index()
+    {
+        using var file = new SafeFileHandle(0, ownsHandle: false);
+        var spec = SandboxBuilderTests.Valid()
+            .AddMount(SandboxMount.BindFileHandle(file, "/workspace"))
+            .Build();
+        var passed = new List<SafeHandle>();
+
+        var records = SpecRecords.Read(SpecWriter.Write(spec, [], new Dictionary<int, SafeHandle>(), passed));
+        var mount = SpecRecords.Single(records, (ushort)SpecTag.Mount);
+
+        Assert.Equal([file], passed);
+        Assert.Equal(8U, SpecRecords.U32(mount));
+        Assert.Equal(0U, SpecRecords.U32(mount, 8));
+        Assert.Equal("/workspace", Encoding.UTF8.GetString(mount, 32, 10));
+    }
+
     [FeatureFact("FEAT-20", "FEAT-20-017")]
     public void Filesystem_directory_parameter_passes_a_descriptor_index()
     {

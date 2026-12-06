@@ -119,16 +119,35 @@ privileged stages.
 
 The builder MUST support root, rootless, and automatic privilege. User, mount,
 and PID namespaces are mandatory; network, IPC, UTS, cgroup, and time namespaces
-are configurable. Rootless mode MUST accept only a single self identity map and
-MUST reject joining a network namespace. Unsupported kernel features MUST fail
-with `MS-SANDBOX-0004`.
+are configurable. Rootless mode MUST accept a map that contains the caller's
+own id exactly once as a single-id entry, optionally with further subordinate
+ranges. It MUST reject mapping host id 0, overlapping inside or outside ranges,
+and a caller id inside a larger range, and MUST reject joining a network
+namespace. A multi-entry map MUST be installed through the root-owned setuid
+`/usr/bin/newuidmap` and `/usr/bin/newgidmap` (not group/world-writable, empty
+environment) after `setgroups deny`, and the launcher MUST re-read
+`/proc/<pid>/{uid,gid}_map` and fail if it differs from the request. Ranges
+outside the caller's `/etc/subuid`/`/etc/subgid` allocation fail closed through
+the helpers. The same validation applies to file-operation mode. Unsupported
+kernel features MUST fail with `MS-SANDBOX-0004`.
+
+The development-only `eng/run-in-mapped-userns.sh` helper and rootless test
+fixtures MUST match numeric owners in both subordinate-ID files against the
+caller's account UID, while using the caller's primary GID for its own group
+mapping. Missing allocations MUST fail with error `MF-BUILD-0026`; provision
+at least 65535 subordinate IDs for the caller in both files before retrying.
+Invoking the helper without a command MUST fail with `MF-BUILD-0001`.
 
 **Acceptance:** builder tests cover privilege matching, mandatory namespaces,
-network-mode derivation, and rootless restrictions; the opt-in rootless lane
-runs a workload with piped output.
+network-mode derivation, and rootless restrictions including accepted and
+rejected multi-range maps; the opt-in rootless lane runs a workload with piped
+output, installs subordinate ranges and observes them, rejects a range outside
+the allocation, and observes mapped host owners from file operations. A
+process test covers matching numeric account UIDs and login names, and rejects
+an entry owned only by the primary GID.
 
 **Security:** a requested isolation control that cannot be applied fails closed
-instead of being skipped.
+instead of being skipped; installed maps are verified, never assumed.
 
 ### FEAT-20-005 - Root filesystem, mounts, and exec reachability
 
@@ -138,10 +157,11 @@ filesystem mount that becomes the sandbox root. A directory root filesystem MAY 
 noexec bind-mount restrictions; the launcher MUST apply them to the bound root
 before `pivot_root`. Non-root mounts MUST NOT target `/`. A policy whose default
 action does not allow `execve` MUST contain an unconditional `execve` allow rule.
-Root callers MAY provide a directory descriptor for the root or an ordered
-non-root mount. These descriptor mounts clone the pinned directory before
-namespace creation without including submounts. Directory descriptors are
-validated before namespace creation and are never exposed to the workload.
+Root callers MAY provide a directory descriptor for the root or a directory
+or regular-file descriptor for an ordered non-root mount. These descriptor
+mounts clone the pinned source before namespace creation without including
+submounts. Source descriptor types are validated before namespace creation and
+are never exposed to the workload.
 Rootless descriptor mounts MUST fail with `MS-SANDBOX-0004`; callers retain
 ownership and keep handles open until specification transfer.
 
@@ -149,8 +169,8 @@ ownership and keep handles open until specification transfer.
 root mount targets for non-root mounts, unsupported rootfs option bits, and a
 policy that would block the final exec. A rootless launcher test observes
 read-only, nosuid, and nodev on the bind-mounted root. Descriptor tests reject
-non-directories and rootless launches; privileged tests replace the source
-pathname and observe the pinned directory and read-only enforcement. An
+incorrect source types and rootless launches; privileged tests replace the
+source pathname and observe the pinned directory or file and read-only enforcement. An
 isolated nested-mount fixture verifies that neither descriptor mount type
 inherits submounts.
 
@@ -158,7 +178,7 @@ inherits submounts.
 API can replace the sandbox root, and root bind-mount restrictions fail closed
 instead of being silently skipped. A descriptor prevents source pathname
 replacement from redirecting the mount, but does not prevent concurrent writes
-to the underlying directory; the caller must protect its contents.
+to the underlying source; the caller must protect its contents.
 
 ### FEAT-20-006 - Descriptor and stdio exposure policy
 
@@ -304,7 +324,7 @@ when a rule matches its type, major, and minor and covers every requested
 access. Everything else is denied. The program MUST be attached with
 `BPF_F_ALLOW_MULTI` to a managed cgroup before the workload enters it, or to a
 caller-owned cgroup through `SandboxBpf.AttachDevicePolicy`. Load or attach
-failures are `MS-SANDBOX-0015`, and rootless specs MUST reject eBPF policies.
+failures are `MS-SANDBOX-0015`, and rootless specs MUST reject eBPF policies (inherited-policy verification is not provided: unprivileged `BPF_PROG_QUERY` returns EPERM; callers that need mandatory eBPF, such as hosted runners, MUST use root, and a rootless caller that omits eBPF accepts the weaker isolation explicitly).
 
 **Acceptance:** an interpreter test that checks the verifier's constraints
 evaluates the standard and wildcard policies and the instruction limit. An

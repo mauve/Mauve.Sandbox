@@ -111,11 +111,24 @@ public sealed class SandboxMount
         SafeHandle directory,
         string target,
         SandboxMountOptions options = SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+        => BindHandle(directory, target, options, 7, nameof(directory));
+
+    /// <summary>
+    /// Mounts a caller-owned open regular file without resolving its original pathname.
+    /// Requires root privilege; the handle must remain open until the launcher receives the specification.
+    /// </summary>
+    public static SandboxMount BindFileHandle(
+        SafeHandle file,
+        string target,
+        SandboxMountOptions options = SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+        => BindHandle(file, target, options, 8, nameof(file));
+
+    private static SandboxMount BindHandle(SafeHandle handle, string target, SandboxMountOptions options, int type, string parameter)
     {
-        ArgumentNullException.ThrowIfNull(directory);
-        if (directory.IsInvalid || directory.IsClosed)
+        ArgumentNullException.ThrowIfNull(handle, parameter);
+        if (handle.IsInvalid || handle.IsClosed)
         {
-            throw new ArgumentException("The directory handle must be open and valid.", nameof(directory));
+            throw new ArgumentException("The source handle must be open and valid.", parameter);
         }
 
         if ((options & ~(SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid |
@@ -124,7 +137,7 @@ public sealed class SandboxMount
             throw new ArgumentOutOfRangeException(nameof(options));
         }
 
-        return new(7, target, string.Empty, options, 0, 0, sourceHandle: directory);
+        return new(type, target, string.Empty, options, 0, 0, sourceHandle: handle);
     }
 
     /// <summary>A procfs instance for the sandbox pid namespace.</summary>

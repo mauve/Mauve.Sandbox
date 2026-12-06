@@ -334,6 +334,7 @@ static unsigned long capability_last = 40UL;
 
 static void make_pipe(int descriptors[2]);
 static void map_user_namespace(pid_t target);
+static bool rootless_maps_valid(const struct id_map *maps, size_t count, uint32_t caller);
 static void check_namespace_support(void);
 
 static const char *category_code(uint32_t category)
@@ -838,7 +839,7 @@ static void read_mount_entry(struct reader *reader, struct mount_entry *entry, b
             reject_spec("invalid filesystem parameter");
         }
     }
-    if (entry->type < MS_MOUNT_TMPFS || entry->type > MS_MOUNT_DIRECTORY_FD ||
+    if (entry->type < MS_MOUNT_TMPFS || entry->type > MS_MOUNT_FILE_FD ||
         (entry->flags & ~(uint32_t)(MS_MOUNT_READONLY | MS_MOUNT_NOSUID | MS_MOUNT_NODEV |
                                     MS_MOUNT_NOEXEC | MS_MOUNT_RECURSIVE)) != 0 ||
         entry->mode > 07777U || (root_mount && entry->type != MS_MOUNT_FILESYSTEM) ||
@@ -856,9 +857,9 @@ static void read_mount_entry(struct reader *reader, struct mount_entry *entry, b
         (entry->type == MS_MOUNT_BIND && !valid_absolute_path(entry->source))) {
         reject_spec("invalid mount source");
     }
-    if (entry->type == MS_MOUNT_DIRECTORY_FD &&
+    if ((entry->type == MS_MOUNT_DIRECTORY_FD || entry->type == MS_MOUNT_FILE_FD) &&
         ((entry->flags & MS_MOUNT_RECURSIVE) != 0 || entry->size != 0)) {
-        reject_spec("invalid directory descriptor mount");
+        reject_spec("invalid descriptor mount");
     }
     if ((entry->type == MS_MOUNT_TMPFS || entry->type == MS_MOUNT_DEVICES) &&
         (entry->size == 0 || entry->size > (UINT64_C(1) << 40))) {
@@ -1397,8 +1398,8 @@ static void validate_spec(void)
         for (size_t index = 0; index < spec.mount_count; index++) {
             const struct mount_entry *entry = &spec.mounts[index];
             require_mount_parameter_indices(entry);
-            if (entry->type == MS_MOUNT_DIRECTORY_FD) {
-                require_index(entry->mode, "invalid mount directory descriptor index");
+            if (entry->type == MS_MOUNT_DIRECTORY_FD || entry->type == MS_MOUNT_FILE_FD) {
+                require_index(entry->mode, "invalid mount source descriptor index");
             }
             if (entry->type == MS_MOUNT_SYMLINK && (entry->flags != 0 || entry->mode != 0 || entry->size != 0)) {
                 reject_spec("symlink entries take no flags");
@@ -1709,6 +1710,17 @@ static void validate_operation_directory(int descriptor)
     }
 }
 
+static void validate_mount_file(int descriptor)
+{
+    struct stat status;
+    if (fstat(descriptor, &status) != 0) {
+        fail("inspect mount file descriptor");
+    }
+    if (!S_ISREG(status.st_mode)) {
+        reject_fd("mount descriptor is not a regular file");
+    }
+}
+
 static int open_device(uint32_t kind, uint32_t access)
 {
     const char *path = kind == MS_FD_NULL ? "/dev/null" : kind == MS_FD_ZERO ? "/dev/zero" : "/dev/full";
@@ -1766,6 +1778,8 @@ static void prepare_descriptors(void)
     for (size_t index = 0; index < spec.mount_count; index++) {
         if (spec.mounts[index].type == MS_MOUNT_DIRECTORY_FD) {
             validate_operation_directory(passed_fds[spec.mounts[index].mode]);
+        } else if (spec.mounts[index].type == MS_MOUNT_FILE_FD) {
+            validate_mount_file(passed_fds[spec.mounts[index].mode]);
         }
         validate_mount_parameter_descriptors(&spec.mounts[index]);
     }
@@ -1852,11 +1866,10 @@ static void check_privilege(void)
         errno = EPERM;
         fail("rootless sandboxes cannot join existing sandboxes or network namespaces");
     }
-    if (spec.uid_map_count != 1 || spec.gid_map_count != 1 || spec.uid_maps[0].count != 1 ||
-        spec.gid_maps[0].count != 1 || spec.uid_maps[0].outside != geteuid() ||
-        spec.gid_maps[0].outside != getegid()) {
+    if (!rootless_maps_valid(spec.uid_maps, spec.uid_map_count, geteuid()) ||
+        !rootless_maps_valid(spec.gid_maps, spec.gid_map_count, getegid())) {
         errno = EPERM;
-        fail("rootless sandboxes can map only the caller's own uid and gid");
+        fail("rootless sandboxes must map the caller's own uid and gid once, plus non-overlapping subordinate ranges");
     }
 }
 
@@ -1916,6 +1929,113 @@ static void format_id_map(const struct id_map *maps, size_t count, char *buffer,
     }
 }
 
+static bool id_ranges_overlap(uint32_t first, uint32_t first_count, uint32_t second, uint32_t second_count)
+{
+    return (uint64_t)first < (uint64_t)second + second_count && (uint64_t)second < (uint64_t)first + first_count;
+}
+
+/* Mirrors SandboxRootlessIdMaps.Validate; subordinate authorization is left to the setuid helpers. */
+static bool rootless_maps_valid(const struct id_map *maps, size_t count, uint32_t caller)
+{
+    size_t caller_entries = 0;
+    for (size_t index = 0; index < count; index++) {
+        if (maps[index].outside == 0) {
+            return false;
+        }
+        uint64_t end = (uint64_t)maps[index].outside + maps[index].count;
+        if (maps[index].outside <= caller && caller < end) {
+            if (maps[index].outside != caller || maps[index].count != 1) {
+                return false;
+            }
+            caller_entries++;
+        }
+        for (size_t other = index + 1; other < count; other++) {
+            if (id_ranges_overlap(maps[index].outside, maps[index].count, maps[other].outside, maps[other].count) ||
+                id_ranges_overlap(maps[index].inside, maps[index].count, maps[other].inside, maps[other].count)) {
+                return false;
+            }
+        }
+    }
+    return caller_entries == 1;
+}
+
+static void run_id_map_helper(const char *helper, pid_t target, const struct id_map *maps, size_t count)
+{
+    struct stat info;
+    if (stat(helper, &info) != 0 || !S_ISREG(info.st_mode) || info.st_uid != 0 ||
+        (info.st_mode & S_ISUID) == 0 || (info.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+        errno = EPERM;
+        fail("the id mapping helper is missing or is not a root-owned setuid executable");
+    }
+    char arguments[2U + MAX_ID_MAPS * 3U][24];
+    char *argv[2U + MAX_ID_MAPS * 3U + 1U];
+    size_t used = 0;
+    argv[used++] = (char *)helper;
+    snprintf(arguments[0], sizeof(arguments[0]), "%ld", (long)target);
+    argv[used++] = arguments[0];
+    for (size_t index = 0; index < count; index++) {
+        const uint32_t values[3] = { maps[index].inside, maps[index].outside, maps[index].count };
+        for (size_t field = 0; field < 3; field++) {
+            char *slot = arguments[1U + index * 3U + field];
+            snprintf(slot, sizeof(arguments[0]), "%lu", (unsigned long)values[field]);
+            argv[used++] = slot;
+        }
+    }
+    argv[used] = NULL;
+    pid_t child = fork();
+    if (child < 0) {
+        fail("fork id mapping helper");
+    }
+    if (child == 0) {
+        char *environment[] = { NULL };
+        execve(helper, argv, environment);
+        _exit(127);
+    }
+    int status = 0;
+    while (waitpid(child, &status, 0) < 0) {
+        if (errno != EINTR) {
+            fail("wait for id mapping helper");
+        }
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        errno = EPERM;
+        fail("the id mapping helper rejected the requested ranges");
+    }
+}
+
+static void verify_installed_map(pid_t target, const char *name, const struct id_map *maps, size_t count)
+{
+    char path[64];
+    char actual[MAX_ID_MAPS * 80U];
+    snprintf(path, sizeof(path), "/proc/%ld/%s", (long)target, name);
+    size_t length = read_file(path, actual, sizeof(actual) - 1U);
+    actual[length] = '\0';
+    char *cursor = actual;
+    for (size_t index = 0; index < count; index++) {
+        unsigned long values[3];
+        for (size_t field = 0; field < 3; field++) {
+            char *next = NULL;
+            values[field] = strtoul(cursor, &next, 10);
+            if (next == cursor) {
+                errno = EPROTO;
+                fail("installed id map is malformed");
+            }
+            cursor = next;
+        }
+        if (values[0] != maps[index].inside || values[1] != maps[index].outside || values[2] != maps[index].count) {
+            errno = EPROTO;
+            fail("installed id map differs from the requested map");
+        }
+    }
+    while (*cursor == '\n' || *cursor == ' ') {
+        cursor++;
+    }
+    if (*cursor != '\0') {
+        errno = EPROTO;
+        fail("installed id map has unexpected entries");
+    }
+}
+
 /*
  * Must run in the parent user namespace: the kernel checks the opener's
  * credentials, and a process that has already unshared holds credentials
@@ -1926,10 +2046,17 @@ static void map_user_namespace(pid_t target)
     set_stage(MS_STAGE_ID_MAP);
     char mapping[MAX_ID_MAPS * 40U];
     write_process_file(target, "setgroups", "deny");
-    format_id_map(spec.uid_maps, spec.uid_map_count, mapping, sizeof(mapping));
-    write_process_file(target, "uid_map", mapping);
-    format_id_map(spec.gid_maps, spec.gid_map_count, mapping, sizeof(mapping));
-    write_process_file(target, "gid_map", mapping);
+    if (running_as_root || (spec.uid_map_count == 1 && spec.gid_map_count == 1)) {
+        format_id_map(spec.uid_maps, spec.uid_map_count, mapping, sizeof(mapping));
+        write_process_file(target, "uid_map", mapping);
+        format_id_map(spec.gid_maps, spec.gid_map_count, mapping, sizeof(mapping));
+        write_process_file(target, "gid_map", mapping);
+        return;
+    }
+    run_id_map_helper("/usr/bin/newuidmap", target, spec.uid_maps, spec.uid_map_count);
+    run_id_map_helper("/usr/bin/newgidmap", target, spec.gid_maps, spec.gid_map_count);
+    verify_installed_map(target, "uid_map", spec.uid_maps, spec.uid_map_count);
+    verify_installed_map(target, "gid_map", spec.gid_maps, spec.gid_map_count);
 }
 
 static int open_in_root(int root, const char *path, int flags)
@@ -2284,18 +2411,21 @@ static void apply_mount(int root, const struct mount_entry *entry)
         break;
     }
     case MS_MOUNT_DIRECTORY_FD:
-        target = ensure_target(root, entry->target, TARGET_DIRECTORY);
+    case MS_MOUNT_FILE_FD: {
+        enum target_kind kind = entry->type == MS_MOUNT_DIRECTORY_FD ? TARGET_DIRECTORY : TARGET_FILE;
+        target = ensure_target(root, entry->target, kind);
         if (syscall(SYS_move_mount, entry->tree_fd, "", target, "",
                     MOVE_MOUNT_F_EMPTY_PATH | MOVE_MOUNT_T_EMPTY_PATH) != 0) {
-            fail("attach directory descriptor mount");
+            fail("attach descriptor mount");
         }
         (void)close(entry->tree_fd);
         if (flags != 0) {
             (void)close(target);
-            target = ensure_target(root, entry->target, TARGET_DIRECTORY);
+            target = ensure_target(root, entry->target, kind);
             restrict_bind_mount(target, flags);
         }
         break;
+    }
     default:
         create_symlink(root, entry);
         return;
@@ -3403,16 +3533,16 @@ static _Noreturn void run_setup(int namespace_write, int mapping_read)
     }
     for (size_t index = 0; index < spec.mount_count; index++) {
         struct mount_entry *entry = &spec.mounts[index];
-        if (entry->type != MS_MOUNT_DIRECTORY_FD) {
+        if (entry->type != MS_MOUNT_DIRECTORY_FD && entry->type != MS_MOUNT_FILE_FD) {
             continue;
         }
         if (!running_as_root) {
-            fail_with(MS_FAILURE_UNSUPPORTED, EPERM, "directory descriptor mounts require root privilege");
+            fail_with(MS_FAILURE_UNSUPPORTED, EPERM, "descriptor mounts require root privilege");
         }
         entry->tree_fd = (int)syscall(SYS_open_tree, passed_fds[entry->mode], "",
                                       OPEN_TREE_CLONE | OPEN_TREE_CLOEXEC | AT_EMPTY_PATH);
         if (entry->tree_fd < 0) {
-            fail("clone directory descriptor mount");
+            fail("clone descriptor mount");
         }
     }
     if (spec.has_rootfs_mount && has_directory_parameters(&spec.rootfs_mount)) {

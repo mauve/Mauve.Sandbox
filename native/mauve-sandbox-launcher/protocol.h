@@ -199,7 +199,8 @@ enum ms_mount_type {
     MS_MOUNT_DEVICES = 4,
     MS_MOUNT_SYMLINK = 5,
     MS_MOUNT_FILESYSTEM = 6,
-    MS_MOUNT_DIRECTORY_FD = 7
+    MS_MOUNT_DIRECTORY_FD = 7,
+    MS_MOUNT_FILE_FD = 8
 };
 
 enum ms_fs_parameter_kind { MS_FS_PARAM_FLAG = 1, MS_FS_PARAM_STRING = 2, MS_FS_PARAM_DIRECTORY = 3 };

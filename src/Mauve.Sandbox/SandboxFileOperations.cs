@@ -201,10 +201,11 @@ public sealed class SandboxFileOperationBatchBuilder
                 throw Reject("rootless privilege requires a non-root caller");
             }
 
-            if (UserIdMapsValue.Count != 1 || UserIdMapsValue[0].Count != 1 || UserIdMapsValue[0].Outside != effectiveUser ||
-                GroupIdMapsValue.Count != 1 || GroupIdMapsValue[0].Count != 1 || GroupIdMapsValue[0].Outside != effectiveGroup)
+            var mapProblem = SandboxRootlessIdMaps.Validate(UserIdMapsValue, effectiveUser, "uid") ??
+                SandboxRootlessIdMaps.Validate(GroupIdMapsValue, effectiveGroup, "gid");
+            if (mapProblem is not null)
             {
-                throw Reject("rootless file-operation batches map exactly the caller's uid and gid with count 1");
+                throw Reject(mapProblem);
             }
         }
 

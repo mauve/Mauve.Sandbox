@@ -99,19 +99,33 @@ public sealed class SandboxBuilderTests
     }
 
     [FeatureFact("FEAT-20", "FEAT-20-004", Requires = SandboxTestLane.NonRoot)]
-    public void Rootless_rejects_multi_range_maps_and_network_join()
+    public void Rootless_accepts_the_caller_plus_subordinate_ranges_and_rejects_unsafe_maps()
     {
         var user = LibC.GetEffectiveUserId();
         var group = LibC.GetEffectiveGroupId();
-        var multiRange = Valid()
-            .MapUserIds(0, user)
-            .MapUserIds(1, 100000, 10)
-            .MapGroupIds(0, group)
-            .WithIdentity(0, 0, allowRoot: true);
+        static SandboxBuilder Mapped(Func<SandboxBuilder, SandboxBuilder> maps)
+        {
+            return maps(Valid()).WithIdentity(0, 0, allowRoot: true);
+        }
+
+        var accepted = Mapped(b => b.MapUserIds(0, user).MapUserIds(1, 100000, 10).MapGroupIds(0, group).MapGroupIds(1, 100000, 10));
+        Assert.Equal(2, accepted.Build().UserIdMaps.Count);
+
+        var cases = new (string Detail, Func<SandboxBuilder, SandboxBuilder> Maps)[]
+        {
+            ("host id 0", b => b.MapUserIds(0, user).MapUserIds(1, 0, 10).MapGroupIds(0, group)),
+            ("overlap", b => b.MapUserIds(0, user).MapUserIds(1, 100000, 10).MapUserIds(5, 100005, 10).MapGroupIds(0, group)),
+            ("exactly once", b => b.MapUserIds(0, 100000, 10).MapGroupIds(0, group)),
+            ("single-id", b => b.MapUserIds(0, user, 2).MapGroupIds(0, group)),
+        };
+        foreach (var (detail, maps) in cases)
+        {
+            var failure = Assert.Throws<SandboxException>(Mapped(maps).Build);
+            Assert.Contains(detail, failure.Detail, StringComparison.Ordinal);
+        }
+
         using var namespaceHandle = new SafeFileHandle(0, ownsHandle: false);
         var joined = Valid().WithNetwork(SandboxNetwork.Join(namespaceHandle));
-
-        Assert.Contains("rootless", Assert.Throws<SandboxException>(multiRange.Build).Detail, StringComparison.Ordinal);
         Assert.Contains("network", Assert.Throws<SandboxException>(joined.Build).Detail, StringComparison.Ordinal);
     }
 
@@ -208,6 +222,17 @@ public sealed class SandboxBuilderTests
         _ = Assert.Throws<ArgumentException>(() => SandboxMount.BindDirectoryHandle(directory, "/"));
         directory.Dispose();
         _ = Assert.Throws<ArgumentException>(() => SandboxMount.BindDirectoryHandle(directory, "/workspace"));
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public void File_handle_mount_rejects_closed_handles_and_recursive_mounts()
+    {
+        using var file = new SafeFileHandle(0, ownsHandle: false);
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SandboxMount.BindFileHandle(file, "/workspace", SandboxMountOptions.Recursive));
+        _ = Assert.Throws<ArgumentException>(() => SandboxMount.BindFileHandle(file, "/"));
+        file.Dispose();
+        _ = Assert.Throws<ArgumentException>(() => SandboxMount.BindFileHandle(file, "/workspace"));
     }
 
     [FeatureFact("FEAT-20", "FEAT-20-017")]

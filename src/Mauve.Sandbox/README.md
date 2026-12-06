@@ -70,6 +70,19 @@ host architecture (`linux-x64` or `linux-arm64`). Rootless mode needs
 unprivileged user namespaces. Landlock needs `CONFIG_SECURITY_LANDLOCK` and
 `landlock` in the `lsm=` list.
 
+### Rootless identity maps
+
+A rootless spec maps either the caller alone or the caller plus subordinate
+ranges. A map must contain the caller's id exactly once as a single-id entry,
+must not map host id 0, and must not overlap inside or outside ranges. When
+there is more than one entry, the launcher installs the maps through the
+setuid `/usr/bin/newuidmap` and `/usr/bin/newgidmap` (root-owned, not
+group/world-writable, empty environment), after writing `setgroups deny`, and
+then reads `/proc/<pid>/{uid,gid}_map` back and compares them. The helpers
+enforce the `/etc/subuid` and `/etc/subgid` allocation; a range outside it
+fails closed. eBPF device and egress policies are still rejected for rootless
+managed cgroups (no inherited-policy verification exists yet).
+
 ## Launcher deployment and pinning
 
 Mauve.Sandbox is one RID-neutral library. Its build places one launcher per
@@ -170,6 +183,12 @@ var spec = SandboxBuilder.Create("/bin/sh", "/bin/sh", "-c", "cat /proc/self/mou
 
 Path-valued filesystem parameters are resolved by the kernel in the launcher's
 mount namespace before `pivot_root`, so pass caller-visible host paths.
+
+`SandboxMount.BindDirectoryHandle` and `BindFileHandle` mount pinned directory
+and regular-file descriptors without resolving their original pathnames. They
+require namespace-root privilege, validate the source type, and default to
+read-only, nosuid and nodev. Keep each handle open until specification transfer
+and protect the underlying contents from concurrent writes.
 
 ### Run file operations without executing workload code
 

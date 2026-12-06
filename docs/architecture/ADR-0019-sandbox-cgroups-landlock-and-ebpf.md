@@ -58,7 +58,10 @@ pinned libseccomp (ADR-0018).
    - A managed cgroup attaches them before the workload enters it. A
      caller-owned cgroup uses the public `SandboxBpf` attach methods.
    - Failures are `MS-SANDBOX-0015`. eBPF policies need root and are rejected
-     for rootless specs.
+     for rootless specs. Verifying a policy inherited
+     from an ancestor is not provided: an unprivileged caller (and root in a
+     helper-mapped user namespace) gets EPERM from `BPF_PROG_QUERY`. Rootless
+     callers therefore run without eBPF; callers needing it must use root.
    - IPv4-mapped IPv6 destinations are evaluated by the IPv4 rules, and rules
      cannot name mapped networks.
 4. **Fleet adoption.** Fleet keeps its own generation cgroup (staging,

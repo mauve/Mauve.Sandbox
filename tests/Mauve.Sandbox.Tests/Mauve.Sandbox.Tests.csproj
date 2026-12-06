@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <None Include="performance-baseline.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\eng\run-in-mapped-userns.sh" Link="run-in-mapped-userns.sh" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

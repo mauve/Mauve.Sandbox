@@ -649,10 +649,11 @@ public sealed class SandboxBuilder
 
         if (privilege == SandboxPrivilege.Rootless)
         {
-            if (UserIdMapsValue.Count != 1 || UserIdMapsValue[0].Count != 1 || UserIdMapsValue[0].Outside != effectiveUser ||
-                GroupIdMapsValue.Count != 1 || GroupIdMapsValue[0].Count != 1 || GroupIdMapsValue[0].Outside != effectiveGroup)
+            var mapProblem = SandboxRootlessIdMaps.Validate(UserIdMapsValue, effectiveUser, "uid") ??
+                SandboxRootlessIdMaps.Validate(GroupIdMapsValue, effectiveGroup, "gid");
+            if (mapProblem is not null)
             {
-                throw Reject("rootless sandboxes map exactly the caller's uid and gid with count 1");
+                throw Reject(mapProblem);
             }
 
             if (NetworkValue.Mode == 1)

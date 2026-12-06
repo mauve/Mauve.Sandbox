@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -144,6 +145,20 @@ public sealed class LauncherIntegrationTests
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
         var spec = SandboxBuilderTests.Valid()
             .AddMount(SandboxMount.BindDirectoryHandle(file, "/workspace"))
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+
+        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    public async Task File_handle_mount_rejects_a_directory_before_namespaces()
+    {
+        using var directory = OpenDirectory(Path.GetTempPath());
+        var spec = SandboxBuilderTests.Valid()
+            .AddMount(SandboxMount.BindFileHandle(directory, "/workspace"))
             .Build();
 
         var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
@@ -320,6 +335,66 @@ public sealed class LauncherIntegrationTests
         var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
 
         Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.NonRoot)]
+    public async Task File_handle_mount_fails_closed_for_rootless_launches()
+    {
+        using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
+        var spec = SandboxBuilderTests.Valid()
+            .AddMount(SandboxMount.BindFileHandle(file, "/workspace"))
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+
+        Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Privileged)]
+    public async Task File_handle_mount_survives_path_replacement_and_is_read_only()
+    {
+        var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
+        var parent = Path.Combine(Path.GetTempPath(), "mauve-sandbox-file-fd-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(parent, "root");
+        var source = Path.Combine(parent, "source");
+        var original = Path.Combine(parent, "original");
+        _ = Directory.CreateDirectory(Path.Combine(root, "bin"));
+        try
+        {
+            File.Copy(shell, Path.Combine(root, "bin", "busybox"));
+            await File.WriteAllTextAsync(source, "pinned").ConfigureAwait(false);
+            using var file = File.OpenHandle(source, FileMode.Open, FileAccess.Read);
+            using var rootHandle = OpenDirectory(root);
+            File.Move(source, original);
+            await File.WriteAllTextAsync(source, "replacement").ConfigureAwait(false);
+
+            var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
+                    "read -r value < /workspace; printf '%s' \"$value\"; " +
+                    "if echo changed > /workspace 2>/dev/null; then exit 2; fi")
+                .WithRootFileSystemHandle(rootHandle, SandboxMountOptions.None)
+                .MapUserIds(0, 0)
+                .MapGroupIds(0, 0)
+                .WithIdentity(0, 0, allowRoot: true)
+                .AddMount(SandboxMount.BindFileHandle(file, "/workspace"))
+                .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+                .WithSeccomp(SeccompPolicy.AllowAll)
+                .Build();
+            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            await using (sandbox.ConfigureAwait(false))
+            {
+                using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+                Assert.Equal(0, status.ExitCode);
+                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+            }
+
+            Assert.Equal("pinned", await File.ReadAllTextAsync(original).ConfigureAwait(false));
+            Assert.Equal("replacement", await File.ReadAllTextAsync(source).ConfigureAwait(false));
+        }
+        finally
+        {
+            Directory.Delete(parent, recursive: true);
+        }
     }
 
     [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Privileged)]
@@ -542,6 +617,92 @@ public sealed class LauncherIntegrationTests
         {
             await sandbox.DisposeAsync().ConfigureAwait(false);
         }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-004", Requires = SandboxTestLane.Rootless)]
+    public async Task Rootless_sandbox_installs_subordinate_id_ranges_through_the_mapping_helpers()
+    {
+        var user = LibC.GetEffectiveUserId();
+        var group = LibC.GetEffectiveGroupId();
+        var (userStart, _) = SubordinateRange("/etc/subuid", user);
+        var (groupStart, _) = SubordinateRange("/etc/subgid", user);
+        var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "cat /proc/self/uid_map /proc/self/gid_map")
+            .MapUserIds(0, user).MapUserIds(1, userStart, 65535)
+            .MapGroupIds(0, group).MapGroupIds(1, groupStart, 65535)
+            .WithIdentity(0, 0, allowRoot: true)
+            .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .Build();
+
+        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        try
+        {
+            using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+            var maps = (await output.ReadToEndAsync().ConfigureAwait(false))
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                .ToArray();
+
+            Assert.Equal(0, status.ExitCode);
+            Assert.Equal(4, maps.Length);
+            Assert.Equal(["0", user.ToString(CultureInfo.InvariantCulture), "1"], maps[0]);
+            Assert.Equal(["1", userStart.ToString(CultureInfo.InvariantCulture), "65535"], maps[1]);
+            Assert.Equal(["0", group.ToString(CultureInfo.InvariantCulture), "1"], maps[2]);
+            Assert.Equal(["1", groupStart.ToString(CultureInfo.InvariantCulture), "65535"], maps[3]);
+        }
+        finally
+        {
+            await sandbox.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-004", Requires = SandboxTestLane.Rootless)]
+    public async Task Rootless_sandbox_rejects_a_range_outside_the_subordinate_allocation()
+    {
+        var user = LibC.GetEffectiveUserId();
+        var group = LibC.GetEffectiveGroupId();
+        var (userStart, userCount) = SubordinateRange("/etc/subuid", user);
+        var spec = SandboxBuilderTests.Valid("/bin/true")
+            .MapUserIds(0, user).MapUserIds(1, userStart, userCount + 1)
+            .MapGroupIds(0, group)
+            .WithIdentity(0, 0, allowRoot: true)
+            .Build();
+
+        var failure = await Assert.ThrowsAsync<SandboxException>(async () =>
+        {
+            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            await sandbox.DisposeAsync().ConfigureAwait(false);
+        }).ConfigureAwait(false);
+
+        Assert.Equal(SandboxStage.IdMap, failure.Stage);
+    }
+
+    private static async Task<string> HostOwnerAsync(string path)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("/usr/bin/stat") { RedirectStandardOutput = true };
+        info.ArgumentList.Add("-c");
+        info.ArgumentList.Add("%u:%g");
+        info.ArgumentList.Add(path);
+        using var process = System.Diagnostics.Process.Start(info)!;
+        var text = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
+        await process.WaitForExitAsync().ConfigureAwait(false);
+        return text.Trim();
+    }
+
+    private static (uint Start, uint Count) SubordinateRange(string file, uint id)
+    {
+        var name = Environment.UserName;
+        foreach (var line in File.ReadAllLines(file))
+        {
+            var fields = line.Split(':');
+            if (fields.Length == 3 && (fields[0] == name || fields[0] == id.ToString(CultureInfo.InvariantCulture)) &&
+                uint.TryParse(fields[1], out var start) && uint.TryParse(fields[2], out var count) && count >= 65535)
+            {
+                return (start, count);
+            }
+        }
+
+        throw new InvalidOperationException($"{file} has no allocation of at least 65535 ids for {name}; the rootless lane requires one.");
     }
 
     [FeatureFact("FEAT-20", "FEAT-20-019", Requires = SandboxTestLane.Rootless)]
@@ -774,6 +935,40 @@ public sealed class LauncherIntegrationTests
                 Assert.Equal(1, (int)LibC.GetExtendedAttribute(Path.Combine(source, "file"), "user.test", value, 1));
                 Assert.Equal(42, value[0]);
             }
+        }
+        finally
+        {
+            DeleteTree(root);
+        }
+    }
+
+    [FeatureFact("FEAT-20", "FEAT-20-018", Requires = SandboxTestLane.Rootless)]
+    public async Task Rootless_file_operations_assign_mapped_subordinate_owners()
+    {
+        var user = LibC.GetEffectiveUserId();
+        var group = LibC.GetEffectiveGroupId();
+        var (userStart, _) = SubordinateRange("/etc/subuid", user);
+        var (groupStart, _) = SubordinateRange("/etc/subgid", user);
+        var root = Path.Combine("artifacts", "sandbox-tests", Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(root);
+        await File.WriteAllTextAsync(Path.Combine(root, "file"), "content").ConfigureAwait(false);
+        using var directory = OpenDirectory(root);
+        var builder = SandboxFileOperationBatch.Create().WithPrivilege(SandboxPrivilege.Rootless);
+        var directoryIndex = builder.AddDirectory(directory);
+        var batch = builder
+            .WithUserMap(0, user).WithUserMap(1, userStart, 65535)
+            .WithGroupMap(0, group).WithGroupMap(1, groupStart, 65535)
+            .ChangeOwner(directoryIndex, "file", 1234, 4321)
+            .Build();
+
+        try
+        {
+            var result = await Launcher().RunFileOperationsAsync(batch).ConfigureAwait(false);
+
+            Assert.Equal(1, result.CompletedOperations);
+            Assert.Equal(
+                string.Create(CultureInfo.InvariantCulture, $"{userStart + 1233}:{groupStart + 4320}"),
+                await HostOwnerAsync(Path.Combine(root, "file")).ConfigureAwait(false));
         }
         finally
         {
