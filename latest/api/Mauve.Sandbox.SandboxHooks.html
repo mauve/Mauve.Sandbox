@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class SandboxHooks | Mauve.Sandbox </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class SandboxHooks | Mauve.Sandbox ">
+      
+      <meta name="description" content="Lifecycle hooks. Barrier hooks run while the launcher waits; throwing aborts the launch.">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Sandbox/main/api/Mauve.Sandbox.SandboxHooks.html">
+</head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Sandbox">
+            Mauve.Sandbox
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Sandbox.SandboxHooks">
+
+
+
+  <h1 id="Mauve_Sandbox_SandboxHooks" data-uid="Mauve.Sandbox.SandboxHooks" class="text-break">
+    <span dir="auto">Class SandboxHooks</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Sandbox.html">Sandbox</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Sandbox.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Lifecycle hooks. Barrier hooks run while the launcher waits; throwing aborts the launch.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class SandboxHooks</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">SandboxHooks</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+  </dd></dl>
+
+
+
+
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Mauve_Sandbox_SandboxHooks__ctor_" data-uid="Mauve.Sandbox.SandboxHooks.#ctor*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxHooks__ctor" data-uid="Mauve.Sandbox.SandboxHooks.#ctor">
+    <span dir="auto">SandboxHooks()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxHooks()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Mauve_Sandbox_SandboxHooks_AfterExec_" data-uid="Mauve.Sandbox.SandboxHooks.AfterExec*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxHooks_AfterExec" data-uid="Mauve.Sandbox.SandboxHooks.AfterExec">
+    <span dir="auto">AfterExec</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Runs once the workload has executed.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Action&lt;SandboxProcess&gt;? AfterExec { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.action-1">Action</a>&lt;<a class="xref" href="Mauve.Sandbox.SandboxProcess.html">SandboxProcess</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxHooks_AfterExit_" data-uid="Mauve.Sandbox.SandboxHooks.AfterExit*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxHooks_AfterExit" data-uid="Mauve.Sandbox.SandboxHooks.AfterExit">
+    <span dir="auto">AfterExit</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Runs once the workload's termination has been observed by <a class="xref" href="Mauve.Sandbox.SandboxProcess.html#Mauve_Sandbox_SandboxProcess_WaitForExitAsync_System_Threading_CancellationToken_">WaitForExitAsync(CancellationToken)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Action&lt;SandboxExitStatus&gt;? AfterExit { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.action-1">Action</a>&lt;<a class="xref" href="Mauve.Sandbox.SandboxExitStatus.html">SandboxExitStatus</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxHooks_AfterNamespaces_" data-uid="Mauve.Sandbox.SandboxHooks.AfterNamespaces*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxHooks_AfterNamespaces" data-uid="Mauve.Sandbox.SandboxHooks.AfterNamespaces">
+    <span dir="auto">AfterNamespaces</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Runs after namespace creation, before the root is prepared (create mode only).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Func&lt;SandboxBarrierContext, CancellationToken, ValueTask&gt;? AfterNamespaces { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-3">Func</a>&lt;<a class="xref" href="Mauve.Sandbox.SandboxBarrierContext.html">SandboxBarrierContext</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxHooks_BeforeExec_" data-uid="Mauve.Sandbox.SandboxHooks.BeforeExec*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxHooks_BeforeExec" data-uid="Mauve.Sandbox.SandboxHooks.BeforeExec">
+    <span dir="auto">BeforeExec</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Runs when the workload is confined and about to exec (before seccomp is loaded).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Func&lt;SandboxBarrierContext, CancellationToken, ValueTask&gt;? BeforeExec { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-3">Func</a>&lt;<a class="xref" href="Mauve.Sandbox.SandboxBarrierContext.html">SandboxBarrierContext</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxHooks_OnFailure_" data-uid="Mauve.Sandbox.SandboxHooks.OnFailure*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxHooks_OnFailure" data-uid="Mauve.Sandbox.SandboxHooks.OnFailure">
+    <span dir="auto">OnFailure</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Runs when the launch fails, before the exception propagates.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Action&lt;SandboxException&gt;? OnFailure { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.action-1">Action</a>&lt;<a class="xref" href="Mauve.Sandbox.SandboxException.html">SandboxException</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Sandbox documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

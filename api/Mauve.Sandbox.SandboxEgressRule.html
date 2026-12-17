@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class SandboxEgressRule | Mauve.Sandbox </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class SandboxEgressRule | Mauve.Sandbox ">
+      
+      <meta name="description" content="An egress rule: destination network, protocols, and an inclusive destination port range.">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Sandbox/main/api/Mauve.Sandbox.SandboxEgressRule.html">
+</head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Sandbox">
+            Mauve.Sandbox
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Sandbox.SandboxEgressRule">
+
+
+
+  <h1 id="Mauve_Sandbox_SandboxEgressRule" data-uid="Mauve.Sandbox.SandboxEgressRule" class="text-break">
+    <span dir="auto">Class SandboxEgressRule</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Sandbox.html">Sandbox</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Sandbox.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>An egress rule: destination network, protocols, and an inclusive destination port range.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed record SandboxEgressRule : IEquatable&lt;SandboxEgressRule&gt;</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">SandboxEgressRule</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.iequatable-1">IEquatable</a>&lt;<a class="xref" href="Mauve.Sandbox.SandboxEgressRule.html">SandboxEgressRule</a>&gt;</div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+  </dd></dl>
+
+
+
+
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule__ctor_" data-uid="Mauve.Sandbox.SandboxEgressRule.#ctor*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule__ctor_Mauve_Sandbox_SandboxEgressAction_System_Net_IPNetwork_Mauve_Sandbox_SandboxEgressProtocols_System_UInt16_System_UInt16_" data-uid="Mauve.Sandbox.SandboxEgressRule.#ctor(Mauve.Sandbox.SandboxEgressAction,System.Net.IPNetwork,Mauve.Sandbox.SandboxEgressProtocols,System.UInt16,System.UInt16)">
+    <span dir="auto">SandboxEgressRule(SandboxEgressAction, IPNetwork, SandboxEgressProtocols, ushort, ushort)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>An egress rule: destination network, protocols, and an inclusive destination port range.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxEgressRule(SandboxEgressAction Action, IPNetwork Destination, SandboxEgressProtocols Protocols = SandboxEgressProtocols.Any, ushort FirstPort = 0, ushort LastPort = 65535)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>Action</code> <a class="xref" href="Mauve.Sandbox.SandboxEgressAction.html">SandboxEgressAction</a></dt>
+    <dd><p>The verdict when the rule matches.</p>
+</dd>
+    <dt><code>Destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.ipnetwork">IPNetwork</a></dt>
+    <dd><p>The destination IP network to match.</p>
+</dd>
+    <dt><code>Protocols</code> <a class="xref" href="Mauve.Sandbox.SandboxEgressProtocols.html">SandboxEgressProtocols</a></dt>
+    <dd><p>The transport protocols matched by the rule.</p>
+</dd>
+    <dt><code>FirstPort</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint16">ushort</a></dt>
+    <dd><p>The first destination port in the inclusive range.</p>
+</dd>
+    <dt><code>LastPort</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint16">ushort</a></dt>
+    <dd><p>The last destination port in the inclusive range.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_Action_" data-uid="Mauve.Sandbox.SandboxEgressRule.Action*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_Action" data-uid="Mauve.Sandbox.SandboxEgressRule.Action">
+    <span dir="auto">Action</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The verdict when the rule matches.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxEgressAction Action { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxEgressAction.html">SandboxEgressAction</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_Destination_" data-uid="Mauve.Sandbox.SandboxEgressRule.Destination*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_Destination" data-uid="Mauve.Sandbox.SandboxEgressRule.Destination">
+    <span dir="auto">Destination</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The destination IP network to match.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IPNetwork Destination { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.ipnetwork">IPNetwork</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_FirstPort_" data-uid="Mauve.Sandbox.SandboxEgressRule.FirstPort*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_FirstPort" data-uid="Mauve.Sandbox.SandboxEgressRule.FirstPort">
+    <span dir="auto">FirstPort</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The first destination port in the inclusive range.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ushort FirstPort { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint16">ushort</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_LastPort_" data-uid="Mauve.Sandbox.SandboxEgressRule.LastPort*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_LastPort" data-uid="Mauve.Sandbox.SandboxEgressRule.LastPort">
+    <span dir="auto">LastPort</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The last destination port in the inclusive range.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ushort LastPort { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint16">ushort</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_Protocols_" data-uid="Mauve.Sandbox.SandboxEgressRule.Protocols*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_Protocols" data-uid="Mauve.Sandbox.SandboxEgressRule.Protocols">
+    <span dir="auto">Protocols</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The transport protocols matched by the rule.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxEgressProtocols Protocols { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxEgressProtocols.html">SandboxEgressProtocols</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_Deconstruct_" data-uid="Mauve.Sandbox.SandboxEgressRule.Deconstruct*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_Deconstruct_Mauve_Sandbox_SandboxEgressAction__System_Net_IPNetwork__Mauve_Sandbox_SandboxEgressProtocols__System_UInt16__System_UInt16__" data-uid="Mauve.Sandbox.SandboxEgressRule.Deconstruct(Mauve.Sandbox.SandboxEgressAction@,System.Net.IPNetwork@,Mauve.Sandbox.SandboxEgressProtocols@,System.UInt16@,System.UInt16@)">
+    <span dir="auto">Deconstruct(out SandboxEgressAction, out IPNetwork, out SandboxEgressProtocols, out ushort, out ushort)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Deconstruct(out SandboxEgressAction Action, out IPNetwork Destination, out SandboxEgressProtocols Protocols, out ushort FirstPort, out ushort LastPort)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>Action</code> <a class="xref" href="Mauve.Sandbox.SandboxEgressAction.html">SandboxEgressAction</a></dt>
+    <dd></dd>
+    <dt><code>Destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.ipnetwork">IPNetwork</a></dt>
+    <dd></dd>
+    <dt><code>Protocols</code> <a class="xref" href="Mauve.Sandbox.SandboxEgressProtocols.html">SandboxEgressProtocols</a></dt>
+    <dd></dd>
+    <dt><code>FirstPort</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint16">ushort</a></dt>
+    <dd></dd>
+    <dt><code>LastPort</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint16">ushort</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_Equals_" data-uid="Mauve.Sandbox.SandboxEgressRule.Equals*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_Equals_Mauve_Sandbox_SandboxEgressRule_" data-uid="Mauve.Sandbox.SandboxEgressRule.Equals(Mauve.Sandbox.SandboxEgressRule)">
+    <span dir="auto">Equals(SandboxEgressRule?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool Equals(SandboxEgressRule? other)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>other</code> <a class="xref" href="Mauve.Sandbox.SandboxEgressRule.html">SandboxEgressRule</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_Equals_" data-uid="Mauve.Sandbox.SandboxEgressRule.Equals*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_Equals_System_Object_" data-uid="Mauve.Sandbox.SandboxEgressRule.Equals(System.Object)">
+    <span dir="auto">Equals(object?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override bool Equals(object? obj)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>obj</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_GetHashCode_" data-uid="Mauve.Sandbox.SandboxEgressRule.GetHashCode*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_GetHashCode" data-uid="Mauve.Sandbox.SandboxEgressRule.GetHashCode">
+    <span dir="auto">GetHashCode()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override int GetHashCode()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_ToString_" data-uid="Mauve.Sandbox.SandboxEgressRule.ToString*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_ToString" data-uid="Mauve.Sandbox.SandboxEgressRule.ToString">
+    <span dir="auto">ToString()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public override string ToString()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <h2 class="section" id="operators">Operators
+</h2>
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_op_Equality_" data-uid="Mauve.Sandbox.SandboxEgressRule.op_Equality*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_op_Equality_Mauve_Sandbox_SandboxEgressRule_Mauve_Sandbox_SandboxEgressRule_" data-uid="Mauve.Sandbox.SandboxEgressRule.op_Equality(Mauve.Sandbox.SandboxEgressRule,Mauve.Sandbox.SandboxEgressRule)">
+    <span dir="auto">operator ==(SandboxEgressRule?, SandboxEgressRule?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator ==(SandboxEgressRule? left, SandboxEgressRule? right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Mauve.Sandbox.SandboxEgressRule.html">SandboxEgressRule</a></dt>
+    <dd></dd>
+    <dt><code>right</code> <a class="xref" href="Mauve.Sandbox.SandboxEgressRule.html">SandboxEgressRule</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxEgressRule_op_Inequality_" data-uid="Mauve.Sandbox.SandboxEgressRule.op_Inequality*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxEgressRule_op_Inequality_Mauve_Sandbox_SandboxEgressRule_Mauve_Sandbox_SandboxEgressRule_" data-uid="Mauve.Sandbox.SandboxEgressRule.op_Inequality(Mauve.Sandbox.SandboxEgressRule,Mauve.Sandbox.SandboxEgressRule)">
+    <span dir="auto">operator !=(SandboxEgressRule?, SandboxEgressRule?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"></div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool operator !=(SandboxEgressRule? left, SandboxEgressRule? right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>left</code> <a class="xref" href="Mauve.Sandbox.SandboxEgressRule.html">SandboxEgressRule</a></dt>
+    <dd></dd>
+    <dt><code>right</code> <a class="xref" href="Mauve.Sandbox.SandboxEgressRule.html">SandboxEgressRule</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Sandbox documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

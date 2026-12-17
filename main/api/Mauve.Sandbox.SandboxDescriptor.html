@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class SandboxDescriptor | Mauve.Sandbox </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class SandboxDescriptor | Mauve.Sandbox ">
+      
+      <meta name="description" content="What a target descriptor number refers to inside the sandbox. Descriptors that are not configured are closed before exec. The launcher rejects directories, O_PATH handles, access-mode mismatches, block devices, character devices other than null/zero/full/random/urandom (so terminals too), and descriptors on procfs, nsfs, anon-inode, pidfs, sysfs, cgroupfs, bpffs, securityfs, debugfs, or tracefs, unless allowUnsafe is set explicitly.">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Sandbox">
+            Mauve.Sandbox
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Sandbox.SandboxDescriptor">
+
+
+
+  <h1 id="Mauve_Sandbox_SandboxDescriptor" data-uid="Mauve.Sandbox.SandboxDescriptor" class="text-break">
+    <span dir="auto">Class SandboxDescriptor</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Sandbox.html">Sandbox</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Sandbox.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>What a target descriptor number refers to inside the sandbox. Descriptors that are not
+configured are closed before exec. The launcher rejects directories, <code>O_PATH</code> handles,
+access-mode mismatches, block devices, character devices other than null/zero/full/random/urandom
+(so terminals too), and descriptors on procfs, nsfs, anon-inode, pidfs, sysfs, cgroupfs, bpffs,
+securityfs, debugfs, or tracefs, unless <code>allowUnsafe</code> is set explicitly.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class SandboxDescriptor</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">SandboxDescriptor</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+  </dd></dl>
+
+
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Mauve_Sandbox_SandboxDescriptor_Access_" data-uid="Mauve.Sandbox.SandboxDescriptor.Access*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxDescriptor_Access" data-uid="Mauve.Sandbox.SandboxDescriptor.Access">
+    <span dir="auto">Access</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The access mode exposed to the sandbox.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxDescriptorAccess Access { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxDescriptorAccess.html">SandboxDescriptorAccess</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Mauve_Sandbox_SandboxDescriptor_Close_" data-uid="Mauve.Sandbox.SandboxDescriptor.Close*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxDescriptor_Close" data-uid="Mauve.Sandbox.SandboxDescriptor.Close">
+    <span dir="auto">Close()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The descriptor is closed in the sandbox.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxDescriptor Close()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxDescriptor_FromParent_" data-uid="Mauve.Sandbox.SandboxDescriptor.FromParent*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxDescriptor_FromParent_System_Int32_Mauve_Sandbox_SandboxDescriptorAccess_System_Boolean_" data-uid="Mauve.Sandbox.SandboxDescriptor.FromParent(System.Int32,Mauve.Sandbox.SandboxDescriptorAccess,System.Boolean)">
+    <span dir="auto">FromParent(int, SandboxDescriptorAccess, bool)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Forwards one of the caller's own descriptors (for example 1 to share the caller's stdout).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxDescriptor FromParent(int descriptor, SandboxDescriptorAccess access, bool allowUnsafe = false)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>descriptor</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+    <dt><code>access</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptorAccess.html">SandboxDescriptorAccess</a></dt>
+    <dd></dd>
+    <dt><code>allowUnsafe</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxDescriptor_Full_" data-uid="Mauve.Sandbox.SandboxDescriptor.Full*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxDescriptor_Full_Mauve_Sandbox_SandboxDescriptorAccess_" data-uid="Mauve.Sandbox.SandboxDescriptor.Full(Mauve.Sandbox.SandboxDescriptorAccess)">
+    <span dir="auto">Full(SandboxDescriptorAccess)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The sandbox's own <code>/dev/full</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxDescriptor Full(SandboxDescriptorAccess access)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>access</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptorAccess.html">SandboxDescriptorAccess</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxDescriptor_Inherit_" data-uid="Mauve.Sandbox.SandboxDescriptor.Inherit*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxDescriptor_Inherit_System_Runtime_InteropServices_SafeHandle_Mauve_Sandbox_SandboxDescriptorAccess_System_Boolean_" data-uid="Mauve.Sandbox.SandboxDescriptor.Inherit(System.Runtime.InteropServices.SafeHandle,Mauve.Sandbox.SandboxDescriptorAccess,System.Boolean)">
+    <span dir="auto">Inherit(SafeHandle, SandboxDescriptorAccess, bool)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Exposes a caller-owned descriptor (pipe, socket, memfd, regular file). The caller keeps
+ownership; the handle must stay open until the sandbox has started.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxDescriptor Inherit(SafeHandle handle, SandboxDescriptorAccess access, bool allowUnsafe = false)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>handle</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.runtime.interopservices.safehandle">SafeHandle</a></dt>
+    <dd></dd>
+    <dt><code>access</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptorAccess.html">SandboxDescriptorAccess</a></dt>
+    <dd></dd>
+    <dt><code>allowUnsafe</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxDescriptor_Null_" data-uid="Mauve.Sandbox.SandboxDescriptor.Null*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxDescriptor_Null_Mauve_Sandbox_SandboxDescriptorAccess_" data-uid="Mauve.Sandbox.SandboxDescriptor.Null(Mauve.Sandbox.SandboxDescriptorAccess)">
+    <span dir="auto">Null(SandboxDescriptorAccess)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The sandbox's own <code>/dev/null</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxDescriptor Null(SandboxDescriptorAccess access)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>access</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptorAccess.html">SandboxDescriptorAccess</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxDescriptor_Pipe_" data-uid="Mauve.Sandbox.SandboxDescriptor.Pipe*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxDescriptor_Pipe_Mauve_Sandbox_SandboxPipeDirection_" data-uid="Mauve.Sandbox.SandboxDescriptor.Pipe(Mauve.Sandbox.SandboxPipeDirection)">
+    <span dir="auto">Pipe(SandboxPipeDirection)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>A new pipe per launch; the caller end is returned by <a class="xref" href="Mauve.Sandbox.SandboxProcess.html#Mauve_Sandbox_SandboxProcess_TakePipe_System_Int32_">TakePipe(int)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxDescriptor Pipe(SandboxPipeDirection direction)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>direction</code> <a class="xref" href="Mauve.Sandbox.SandboxPipeDirection.html">SandboxPipeDirection</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxDescriptor_SandboxPath_" data-uid="Mauve.Sandbox.SandboxDescriptor.SandboxPath*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxDescriptor_SandboxPath_System_String_Mauve_Sandbox_SandboxDescriptorAccess_Mauve_Sandbox_SandboxOpenOptions_System_UInt32_" data-uid="Mauve.Sandbox.SandboxDescriptor.SandboxPath(System.String,Mauve.Sandbox.SandboxDescriptorAccess,Mauve.Sandbox.SandboxOpenOptions,System.UInt32)">
+    <span dir="auto">SandboxPath(string, SandboxDescriptorAccess, SandboxOpenOptions, uint)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>A file the launcher opens inside the sandbox root (after pivot, with the sandbox identity).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxDescriptor SandboxPath(string path, SandboxDescriptorAccess access, SandboxOpenOptions options = SandboxOpenOptions.None, uint mode = 420)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>access</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptorAccess.html">SandboxDescriptorAccess</a></dt>
+    <dd></dd>
+    <dt><code>options</code> <a class="xref" href="Mauve.Sandbox.SandboxOpenOptions.html">SandboxOpenOptions</a></dt>
+    <dd></dd>
+    <dt><code>mode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxDescriptor_Zero_" data-uid="Mauve.Sandbox.SandboxDescriptor.Zero*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxDescriptor_Zero_Mauve_Sandbox_SandboxDescriptorAccess_" data-uid="Mauve.Sandbox.SandboxDescriptor.Zero(Mauve.Sandbox.SandboxDescriptorAccess)">
+    <span dir="auto">Zero(SandboxDescriptorAccess)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>The sandbox's own <code>/dev/zero</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxDescriptor Zero(SandboxDescriptorAccess access)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>access</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptorAccess.html">SandboxDescriptorAccess</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Sandbox documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

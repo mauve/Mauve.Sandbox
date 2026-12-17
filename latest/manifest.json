@@ -1,0 +1,1030 @@
+{
+  "docfx_version": "2.82.0+313077c44426d596596696a799f0d672bf347920",
+  "source_base_path": "/home/runner/work/_temp/docs/staging",
+  "xrefmap": "xrefmap.yml",
+  "files": [
+    {
+      "type": "Resource",
+      "output": {
+        "resource": {
+          "relative_path": "index.json"
+        }
+      }
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "CHANGELOG.md",
+      "output": {
+        ".html": {
+          "relative_path": "CHANGELOG.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "FEATURES.md",
+      "output": {
+        ".html": {
+          "relative_path": "FEATURES.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.LandlockFileSystemAccess.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.LandlockFileSystemAccess.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.LandlockFileSystemAccess",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.LandlockFileSystemAccess.yml\" sourcestartlinenumber=\"1\">Landlock filesystem rights (FEAT-20-014); values are the kernel uapi bits and wire contract.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.LandlockNetworkAccess.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.LandlockNetworkAccess.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.LandlockNetworkAccess",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.LandlockNetworkAccess.yml\" sourcestartlinenumber=\"1\">Landlock TCP rights (ABI 4); values are the kernel uapi bits and wire contract.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.LandlockPathRule.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.LandlockPathRule.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.LandlockPathRule",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.LandlockPathRule.yml\" sourcestartlinenumber=\"1\">Allows <code class=\"paramref\">Access</code> beneath <code class=\"paramref\">Path</code>, a path inside the sandbox resolved after the\nmount table is final. Directory-only rights are dropped for non-directories. An optional rule is skipped when the\npath does not exist; a required one fails the launch.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.LandlockPolicy.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.LandlockPolicy.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.LandlockPolicy",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.LandlockPolicy.yml\" sourcestartlinenumber=\"1\">An unprivileged Landlock ruleset applied by the launcher immediately before seccomp and exec (FEAT-20-014).\nHandled rights not granted by a rule are denied. The launcher fails closed with\n<xref href=\"Mauve.Sandbox.SandboxErrorCodes.Unsupported\" data-throw-if-not-resolved=\"false\"></xref> when the running kernel's Landlock ABI cannot enforce every\nhandled right, rather than silently enforcing a weaker subset.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.LandlockPortRule.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.LandlockPortRule.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.LandlockPortRule",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.LandlockPortRule.yml\" sourcestartlinenumber=\"1\">Allows <code class=\"paramref\">Access</code> for TCP port <code class=\"paramref\">Port</code>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.LandlockScopes.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.LandlockScopes.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.LandlockScopes",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.LandlockScopes.yml\" sourcestartlinenumber=\"1\">Landlock IPC scopes (ABI 6); values are the kernel uapi bits and wire contract.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.ProcessDescriptor.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.ProcessDescriptor.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.ProcessDescriptor",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.ProcessDescriptor.yml\" sourcestartlinenumber=\"1\">Low-level Linux process-descriptor (pidfd) operations. A pidfd names exactly one\nprocess for its whole lifetime, so signalling or waiting through it can never reach\na process that reused a recycled PID.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxBarrier.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxBarrier.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxBarrier",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxBarrier.yml\" sourcestartlinenumber=\"1\">Barriers at which the launcher pauses until the caller continues.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxBarrierContext.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxBarrierContext.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxBarrierContext",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxBarrierContext.yml\" sourcestartlinenumber=\"1\">Context passed to a barrier hook.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxBpf.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxBpf.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxBpf",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxBpf.yml\" sourcestartlinenumber=\"1\">Attaches the cgroup eBPF policies to a caller-owned cgroup v2 directory (FEAT-20-015, FEAT-20-016).\nA library-managed cgroup attaches them through <xref href=\"Mauve.Sandbox.SandboxCgroupOptions\" data-throw-if-not-resolved=\"false\"></xref>; this entry point is\nfor callers that create and own the cgroup themselves and pass it with\n<xref href=\"Mauve.Sandbox.SandboxBuilder.WithCgroup(System.Runtime.InteropServices.SafeHandle)\" data-throw-if-not-resolved=\"false\"></xref>. Programs are attached with BPF_F_ALLOW_MULTI and\nstay attached until the cgroup is removed. Requires CAP_SYS_ADMIN (and CAP_BPF/CAP_NET_ADMIN where\nsplit) on a kernel with CONFIG_BPF_SYSCALL and CONFIG_CGROUP_BPF; failures throw a\n<xref href=\"Mauve.Sandbox.SandboxException\" data-throw-if-not-resolved=\"false\"></xref> with code <code>MS-SANDBOX-0015</code>, or <code>MS-SANDBOX-0004</code> (unsupported) when the\nkernel denies the operation for lack of privileges.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxBuilder.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxBuilder.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxBuilder",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxBuilder.yml\" sourcestartlinenumber=\"1\">Fluent builder for <xref href=\"Mauve.Sandbox.SandboxSpec\" data-throw-if-not-resolved=\"false\"></xref>. <xref href=\"Mauve.Sandbox.SandboxBuilder.Build\" data-throw-if-not-resolved=\"false\"></xref> applies the same validation as the\nlauncher, so a spec that builds is only rejected by the launcher for host conditions (missing\nkernel features, unsafe descriptors, privilege).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxCapability.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxCapability.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxCapability",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxCapability.yml\" sourcestartlinenumber=\"1\">Linux capabilities (numbering from linux/capability.h).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxCapturedOutput.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxCapturedOutput.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxCapturedOutput",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxCapturedOutput.yml\" sourcestartlinenumber=\"1\">Raw stdout and stderr retained by bounded capture.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxCgroup.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxCgroup.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxCgroup",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxCgroup.yml\" sourcestartlinenumber=\"1\">A cgroup v2 directory created and owned by the library: exclusive creation, verified limits, optional\neBPF device and egress programs, usage accounting, and teardown through <code>cgroup.kill</code>, drain, and\nremoval. Rootless callers need a delegated parent; anything unattainable fails closed.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxCgroupLimits.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxCgroupLimits.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxCgroupLimits",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxCgroupLimits.yml\" sourcestartlinenumber=\"1\">cgroup v2 limits written to a managed cgroup. Each configured limit is written and read back;\na limit whose controller is unavailable fails closed with <xref href=\"Mauve.Sandbox.SandboxErrorCodes.CgroupFailed\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxCgroupOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxCgroupOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxCgroupOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxCgroupOptions.yml\" sourcestartlinenumber=\"1\">Configuration for a cgroup the library creates per launch (see <xref href=\"Mauve.Sandbox.SandboxBuilder.WithManagedCgroup(Mauve.Sandbox.SandboxCgroupOptions)\" data-throw-if-not-resolved=\"false\"></xref>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxCgroupUsage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxCgroupUsage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxCgroupUsage",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxCgroupUsage.yml\" sourcestartlinenumber=\"1\">Resource usage read from a cgroup's accounting files. Fields are null when the kernel lacks the file.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxCloneOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxCloneOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxCloneOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxCloneOptions.yml\" sourcestartlinenumber=\"1\">Clone behavior for <xref href=\"Mauve.Sandbox.SandboxFileOperationBatchBuilder.CloneTree(System.Int32%2cSystem.String%2cSystem.Int32%2cSystem.String%2cMauve.Sandbox.SandboxCloneOptions)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxDescriptor.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxDescriptor.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxDescriptor",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxDescriptor.yml\" sourcestartlinenumber=\"1\">What a target descriptor number refers to inside the sandbox. Descriptors that are not\nconfigured are closed before exec. The launcher rejects directories, <code>O_PATH</code> handles,\naccess-mode mismatches, block devices, character devices other than null/zero/full/random/urandom\n(so terminals too), and descriptors on procfs, nsfs, anon-inode, pidfs, sysfs, cgroupfs, bpffs,\nsecurityfs, debugfs, or tracefs, unless <code>allowUnsafe</code> is set explicitly.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxDescriptorAccess.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxDescriptorAccess.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxDescriptorAccess",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxDescriptorAccess.yml\" sourcestartlinenumber=\"1\">Access mode a descriptor exposes to the sandbox.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxDeviceAccess.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxDeviceAccess.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxDeviceAccess",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxDeviceAccess.yml\" sourcestartlinenumber=\"1\">Device operations governed by the cgroup device program.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxDevicePolicy.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxDevicePolicy.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxDevicePolicy",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxDevicePolicy.yml\" sourcestartlinenumber=\"1\">A cgroup device allowlist (BPF_PROG_TYPE_CGROUP_DEVICE): a device open or mknod is permitted only\nwhen a rule matches its type and numbers and covers every requested operation; everything else is\ndenied with EPERM. Attached with BPF_F_ALLOW_MULTI, so policies of ancestor cgroups still apply.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxDeviceRule.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxDeviceRule.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxDeviceRule",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxDeviceRule.yml\" sourcestartlinenumber=\"1\">One allowed device; a null major or minor matches any number.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxDeviceType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxDeviceType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxDeviceType",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxDeviceType.yml\" sourcestartlinenumber=\"1\">Device class matched by a <xref href=\"Mauve.Sandbox.SandboxDeviceRule\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxEgressAction.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxEgressAction.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxEgressAction",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxEgressAction.yml\" sourcestartlinenumber=\"1\">Verdict for <xref href=\"Mauve.Sandbox.SandboxEgressPolicy\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxEgressPolicy.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxEgressPolicy.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxEgressPolicy",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxEgressPolicy.yml\" sourcestartlinenumber=\"1\">A per-sandbox egress policy (BPF_PROG_TYPE_CGROUP_SOCK_ADDR on connect and unconnected UDP sendmsg for\nIPv4 and IPv6). Rules are evaluated in order and the first match decides; otherwise the default\napplies. IPv4-mapped IPv6 destinations are evaluated against the IPv4 rules only (rules cannot name IPv4-mapped networks). Denied operations fail\nwith EPERM. Raw and packet sockets (which need CAP_NET_RAW) and unconnected ICMP ping sockets are not\ngoverned; combine with seccomp socket-family rules and capability reduction.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxEgressProtocols.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxEgressProtocols.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxEgressProtocols",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxEgressProtocols.yml\" sourcestartlinenumber=\"1\">Transport protocols an egress rule applies to.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxEgressRule.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxEgressRule.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxEgressRule",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxEgressRule.yml\" sourcestartlinenumber=\"1\">An egress rule: destination network, protocols, and an inclusive destination port range.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxErrorCodeDefinition.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxErrorCodeDefinition.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxErrorCodeDefinition",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxErrorCodeDefinition.yml\" sourcestartlinenumber=\"1\">A catalogued Mauve.Sandbox diagnostic.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxErrorCodes.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxErrorCodes.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxErrorCodes",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxErrorCodes.yml\" sourcestartlinenumber=\"1\">Stable <code>MS-SANDBOX-NNNN</code> diagnostic codes (FEAT-20).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxException.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxException.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxException",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxException.yml\" sourcestartlinenumber=\"1\">A sandbox launch or control failure with its stable diagnostic code.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxExitStatus.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxExitStatus.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxExitStatus",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxExitStatus.yml\" sourcestartlinenumber=\"1\">A sandboxed process's termination.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxFailureCategory.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxFailureCategory.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxFailureCategory",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxFailureCategory.yml\" sourcestartlinenumber=\"1\">Failure categories reported by the launcher; values are wire contract.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxFileOperationBatch.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxFileOperationBatch.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxFileOperationBatch",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxFileOperationBatch.yml\" sourcestartlinenumber=\"1\">Immutable batch of bounded file operations run by the launcher as root inside a new user and mount\nnamespace. No workload is executed, so seccomp is not required; the launcher performs only the\nenumerated operations after validating the complete batch.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxFileOperationBatchBuilder.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxFileOperationBatchBuilder.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxFileOperationBatchBuilder",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxFileOperationBatchBuilder.yml\" sourcestartlinenumber=\"1\">Builder for <xref href=\"Mauve.Sandbox.SandboxFileOperationBatch\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxFileOperationResult.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxFileOperationResult.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxFileOperationResult",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxFileOperationResult.yml\" sourcestartlinenumber=\"1\">A completed launcher-executed file-operation batch result.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxFileSystemParameter.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxFileSystemParameter.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxFileSystemParameter",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxFileSystemParameter.yml\" sourcestartlinenumber=\"1\">One ordered <code>fsconfig(2)</code> parameter for a new-mount-API filesystem mount.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxHandles.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxHandles.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxHandles",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxHandles.yml\" sourcestartlinenumber=\"1\">Opens the kernel object handles a <xref href=\"Mauve.Sandbox.SandboxBuilder\" data-throw-if-not-resolved=\"false\"></xref> spec references: cgroup2\ndirectories, namespace files, and processes. Every handle is close-on-exec and opened without\nfollowing a final symbolic link, so a spec names exactly the object that was checked.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxHooks.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxHooks.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxHooks",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxHooks.yml\" sourcestartlinenumber=\"1\">Lifecycle hooks. Barrier hooks run while the launcher waits; throwing aborts the launch.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxIdMapping.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxIdMapping.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxIdMapping",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxIdMapping.yml\" sourcestartlinenumber=\"1\">An inclusive uid or gid range mapping from inside the sandbox to the outer namespace.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxLauncher.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxLauncher.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxLauncher",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxLauncher.yml\" sourcestartlinenumber=\"1\">Launches sandboxes with a pinned <code>mauve-sandbox-launcher</code>. The binary is re-verified (native ELF\nand SHA-256) on every launch and executed through the verified descriptor.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxLifetime.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxLifetime.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxLifetime",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxLifetime.yml\" sourcestartlinenumber=\"1\">Who owns the sandboxed process after exec.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxMount.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxMount.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxMount",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxMount.yml\" sourcestartlinenumber=\"1\">One ordered mount applied inside the sandbox root before pivot.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxMountOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxMountOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxMountOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxMountOptions.yml\" sourcestartlinenumber=\"1\">Mount flags.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxNamespaces.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxNamespaces.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxNamespaces",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxNamespaces.yml\" sourcestartlinenumber=\"1\">Namespaces created for the sandbox. User, mount, and pid are mandatory in create mode.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxNetwork.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxNetwork.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxNetwork",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxNetwork.yml\" sourcestartlinenumber=\"1\">Network configuration for a sandbox.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxNodeType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxNodeType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxNodeType",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxNodeType.yml\" sourcestartlinenumber=\"1\">Node kinds supported by <xref href=\"Mauve.Sandbox.SandboxFileOperationBatchBuilder.MakeNode(System.Int32%2cSystem.String%2cMauve.Sandbox.SandboxNodeType%2cSystem.UInt32%2cSystem.UInt32%2cSystem.UInt32)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxOpenOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxOpenOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxOpenOptions",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxOpenOptions.yml\" sourcestartlinenumber=\"1\">Open options for a descriptor the launcher opens inside the sandbox root.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxOutputCapture.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxOutputCapture.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxOutputCapture",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxOutputCapture.yml\" sourcestartlinenumber=\"1\">Concurrent, bounded capture of sandbox output streams.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxPipeDirection.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxPipeDirection.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxPipeDirection",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxPipeDirection.yml\" sourcestartlinenumber=\"1\">Direction of a pipe between the caller and the sandbox.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxPrivilege.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxPrivilege.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxPrivilege",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxPrivilege.yml\" sourcestartlinenumber=\"1\">How the launcher obtains namespace privileges.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxProcess.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxProcess.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxProcess",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxProcess.yml\" sourcestartlinenumber=\"1\">A sandboxed workload started by <xref href=\"Mauve.Sandbox.SandboxLauncher\" data-throw-if-not-resolved=\"false\"></xref>. Disposing a sandbox that has not been\nresumed aborts it before exec; disposing a <xref href=\"Mauve.Sandbox.SandboxLifetime.Supervised\" data-throw-if-not-resolved=\"false\"></xref> sandbox kills the\nworkload; disposing a <xref href=\"Mauve.Sandbox.SandboxLifetime.Detached\" data-throw-if-not-resolved=\"false\"></xref> sandbox only releases handles.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxResource.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxResource.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxResource",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxResource.yml\" sourcestartlinenumber=\"1\">Resource limits (RLIMIT_* numbering shared by x86_64 and arm64).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxResourceLimit.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxResourceLimit.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxResourceLimit",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxResourceLimit.yml\" sourcestartlinenumber=\"1\">A soft/hard resource limit.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxRootAdoption.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxRootAdoption.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxRootAdoption",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxRootAdoption.yml\" sourcestartlinenumber=\"1\">Whether the launcher first moves the current root onto a bind mount before pivoting.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxSpec.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxSpec.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxSpec",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxSpec.yml\" sourcestartlinenumber=\"1\">An immutable, validated sandbox specification produced by <xref href=\"Mauve.Sandbox.SandboxBuilder\" data-throw-if-not-resolved=\"false\"></xref>. A spec can be\nlaunched many times; per-launch resources (pipes) are created at launch. Caller-owned handles\nreferenced by the spec must stay open while it is launched.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxStage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxStage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxStage",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxStage.yml\" sourcestartlinenumber=\"1\">Launcher stages, reported through <xref href=\"Mauve.Sandbox.SandboxStageTiming\" data-throw-if-not-resolved=\"false\"></xref> and failures.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SandboxStageTiming.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SandboxStageTiming.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SandboxStageTiming",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxStageTiming.yml\" sourcestartlinenumber=\"1\">A stage the launcher reached, with its CLOCK_MONOTONIC timestamp.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SeccompAction.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SeccompAction.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SeccompAction",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SeccompAction.yml\" sourcestartlinenumber=\"1\">A seccomp verdict.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SeccompActionKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SeccompActionKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SeccompActionKind",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SeccompActionKind.yml\" sourcestartlinenumber=\"1\">Seccomp verdict kinds; values are wire contract.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SeccompArgumentPredicate.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SeccompArgumentPredicate.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SeccompArgumentPredicate",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SeccompArgumentPredicate.yml\" sourcestartlinenumber=\"1\">A 64-bit comparison on one syscall argument (index 0–5).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SeccompComparison.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SeccompComparison.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SeccompComparison",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SeccompComparison.yml\" sourcestartlinenumber=\"1\">Comparison operators for syscall argument predicates; values are wire contract.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SeccompExportFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SeccompExportFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SeccompExportFormat",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SeccompExportFormat.yml\" sourcestartlinenumber=\"1\">Seccomp filter export format.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SeccompPolicy.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SeccompPolicy.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SeccompPolicy",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SeccompPolicy.yml\" sourcestartlinenumber=\"1\">A seccomp policy compiled by libseccomp inside the launcher for the native architecture only;\nevery foreign audit architecture (ia32, x32, arm32 compat) kills the process. The policy must allow\n<code>execve</code> unconditionally so the launcher can exec the workload after loading it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.SeccompRule.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.SeccompRule.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.SeccompRule",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SeccompRule.yml\" sourcestartlinenumber=\"1\">A rule applying <xref href=\"Mauve.Sandbox.SeccompRule.Action\" data-throw-if-not-resolved=\"false\"></xref> to the syscall <xref href=\"Mauve.Sandbox.SeccompRule.Name\" data-throw-if-not-resolved=\"false\"></xref> when every predicate holds.\nNames are resolved by the launcher for its native architecture; an unknown name fails closed\nunless <xref href=\"Mauve.Sandbox.SeccompRule.Optional\" data-throw-if-not-resolved=\"false\"></xref> is set (for syscalls absent on some architectures).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox",
+      "Summary": null
+    },
+    {
+      "type": "Toc",
+      "source_relative_path": "api/toc.yml",
+      "output": {
+        ".json": {
+          "relative_path": "api/toc.json"
+        },
+        ".html": {
+          "relative_path": "api/toc.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "docs/ERROR_CODES.md",
+      "output": {
+        ".html": {
+          "relative_path": "docs/ERROR_CODES.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "index.md",
+      "output": {
+        ".html": {
+          "relative_path": "index.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Resource",
+      "source_relative_path": "llms-full.txt",
+      "output": {
+        "resource": {
+          "relative_path": "llms-full.txt"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Resource",
+      "source_relative_path": "llms.txt",
+      "output": {
+        "resource": {
+          "relative_path": "llms.txt"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Toc",
+      "source_relative_path": "toc.yml",
+      "output": {
+        ".json": {
+          "relative_path": "toc.json"
+        },
+        ".html": {
+          "relative_path": "toc.html"
+        }
+      },
+      "version": ""
+    }
+  ],
+  "groups": [
+    {
+      "xrefmap": "xrefmap.yml"
+    }
+  ]
+}

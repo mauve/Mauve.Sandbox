@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Mauve.Sandbox diagnostic codes | Mauve.Sandbox </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Mauve.Sandbox diagnostic codes | Mauve.Sandbox ">
+      
+      
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Sandbox/main/docs/ERROR_CODES.html">
+</head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Sandbox">
+            Mauve.Sandbox
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="mauvesandbox-diagnostic-codes">Mauve.Sandbox diagnostic codes</h1>
+
+<p>Every visible Mauve.Sandbox warning or error carries a stable <code>MS-SANDBOX-NNNN</code> code. Codes <code>0001</code>–<code>0099</code> are runtime diagnostics catalogued in <code>SandboxErrorCodes</code> (<code>Definitions</code>); codes <code>01xx</code> are emitted by the repository's build and verification scripts. Codes are never reused.</p>
+<h2 id="runtime-diagnostics">Runtime diagnostics</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Severity</th>
+<th>Requirement</th>
+<th>Meaning</th>
+<th>Operator action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MS-SANDBOX-0001</code></td>
+<td>Error</td>
+<td>FEAT-20-002</td>
+<td>The sandbox launcher failed while preparing or starting the sandbox.</td>
+<td>Inspect the reported stage, errno, and detail; fix the host condition or spec value it names.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0002</code></td>
+<td>Error</td>
+<td>FEAT-20-003</td>
+<td>The sandbox specification was rejected before any privilege or namespace change.</td>
+<td>Correct the reported spec value; the sandbox was not created.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0003</code></td>
+<td>Error</td>
+<td>FEAT-20-001</td>
+<td>The sandbox launcher binary is missing, is not a native ELF executable, or does not match its pinned SHA-256 digest.</td>
+<td>Reinstall the launcher from a verified build and update the pinned digest only through the release process.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0004</code></td>
+<td>Error</td>
+<td>FEAT-20-004</td>
+<td>The host kernel or privilege level does not support a requested sandbox feature.</td>
+<td>Run on a kernel with the required namespace, seccomp, or capability support, or remove the feature from the spec.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0005</code></td>
+<td>Error</td>
+<td>FEAT-20-006</td>
+<td>A descriptor exposed to the sandbox violated the descriptor policy (type, access mode, or filesystem).</td>
+<td>Expose a safe descriptor with the declared access mode, or mark it unsafe explicitly after review.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0006</code></td>
+<td>Error</td>
+<td>FEAT-20-002</td>
+<td>The sandbox control protocol was violated or the launcher exited unexpectedly.</td>
+<td>Ensure the launcher and Mauve.Sandbox versions match; inspect the launcher exit status.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0007</code></td>
+<td>Information</td>
+<td>FEAT-20-010</td>
+<td>A sandboxed workload executed.</td>
+<td>No action required.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0008</code></td>
+<td>Information</td>
+<td>FEAT-20-010</td>
+<td>A supervised sandboxed workload exited.</td>
+<td>Inspect the exit code or signal if the exit was unexpected.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0009</code></td>
+<td>Warning</td>
+<td>FEAT-20-006</td>
+<td>A descriptor was exposed to the sandbox with the descriptor safety policy disabled.</td>
+<td>Review that the descriptor cannot be used to escape the sandbox; prefer a safe descriptor kind.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0010</code></td>
+<td>Error</td>
+<td>FEAT-20-008</td>
+<td>A sandbox lifecycle hook failed, so the launch was aborted.</td>
+<td>Inspect the hook exception; the workload was not executed.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0011</code></td>
+<td>Warning</td>
+<td>FEAT-20-001</td>
+<td>The sandbox launcher process could not be reaped through its pidfd.</td>
+<td>Ensure no other code reaps arbitrary children with waitpid(-1); the launcher status is unavailable.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0012</code></td>
+<td>Warning</td>
+<td>FEAT-20-010</td>
+<td>A sandboxed workload was terminated by SIGSYS, which indicates a seccomp kill action.</td>
+<td>Review which syscall the workload attempted; adjust the workload or the seccomp policy after a security review.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0013</code></td>
+<td>Error</td>
+<td>FEAT-20-013</td>
+<td>A library-managed cgroup could not be created, configured, or verified.</td>
+<td>Check that the parent is a delegated cgroup v2 directory without member processes and that the requested controllers are available.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0014</code></td>
+<td>Warning</td>
+<td>FEAT-20-013</td>
+<td>A library-managed cgroup could not be drained or removed after the sandbox ended.</td>
+<td>Inspect the cgroup for remaining processes and remove it manually; check that nothing else holds it.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0015</code></td>
+<td>Error</td>
+<td>FEAT-20-015</td>
+<td>A cgroup eBPF device or egress program could not be loaded or attached.</td>
+<td>Run as root on a kernel with CONFIG_BPF_SYSCALL and CONFIG_CGROUP_BPF, and inspect the reported errno and verifier detail.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0016</code></td>
+<td>Information</td>
+<td>FEAT-20-013</td>
+<td>Resource usage of a library-managed cgroup was recorded when the sandbox ended.</td>
+<td>No action required; compare the peak memory and CPU time with the configured limits.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0017</code></td>
+<td>Error</td>
+<td>FEAT-20-018</td>
+<td>A launcher-executed file operation failed; detail includes the bounded operation index and failure reason.</td>
+<td>Inspect the operation index and errno, fix the input tree or requested operation, and retry the batch.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0018</code></td>
+<td>Error</td>
+<td>FEAT-20-001</td>
+<td>No default sandbox launcher digest was embedded for the process runtime identifier (glibc or musl, x64 or arm64), or a supplied build-time launcher file is missing.</td>
+<td>Build Mauve.Sandbox on a host with the target runtime identifier or supply the matching MauveSandboxLauncher<rid>File property, or pass an explicit launcher path and digest at run time.</rid></td>
+</tr>
+</tbody>
+</table>
+<h2 id="build-and-verification-diagnostics">Build and verification diagnostics</h2>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Severity</th>
+<th>Requirement</th>
+<th>Meaning</th>
+<th>Operator action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MS-SANDBOX-0101</code></td>
+<td>Error</td>
+<td>FEAT-20-005</td>
+<td>A repository script or helper was invoked with missing or invalid arguments.</td>
+<td>Read the printed usage line and rerun with the documented arguments.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0102</code></td>
+<td>Error</td>
+<td>FEAT-20-001</td>
+<td>A required command is not installed for the launcher or verification build.</td>
+<td>Install the listed commands and rerun.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0103</code></td>
+<td>Error</td>
+<td>FEAT-20-001</td>
+<td>A fetched libseccomp source tarball does not match its pinned SHA-256 in <code>eng/versions.env</code>.</td>
+<td>Delete the cached tarball and refetch; never bypass the pin.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0104</code></td>
+<td>Error</td>
+<td>FEAT-20-001</td>
+<td>The native launcher build was asked for an unsupported runtime identifier.</td>
+<td>Build with <code>linux-x64</code>, <code>linux-arm64</code>, <code>linux-musl-x64</code> or <code>linux-musl-arm64</code>.</td>
+</tr>
+<tr>
+<td><code>MS-SANDBOX-0105</code></td>
+<td>Error</td>
+<td>FEAT-20-004</td>
+<td>The caller lacks at least 65535 subordinate ids in <code>/etc/subuid</code> and <code>/etc/subgid</code> for the mapped-userns helper.</td>
+<td>Provision the allocation for the caller in both files and retry.</td>
+</tr>
+</tbody>
+</table>
+
+</article>
+
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Sandbox documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

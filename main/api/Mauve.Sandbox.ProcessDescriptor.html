@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class ProcessDescriptor | Mauve.Sandbox </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class ProcessDescriptor | Mauve.Sandbox ">
+      
+      <meta name="description" content="Low-level Linux process-descriptor (pidfd) operations. A pidfd names exactly one process for its whole lifetime, so signalling or waiting through it can never reach a process that reused a recycled PID.">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Sandbox">
+            Mauve.Sandbox
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Sandbox.ProcessDescriptor">
+
+
+
+  <h1 id="Mauve_Sandbox_ProcessDescriptor" data-uid="Mauve.Sandbox.ProcessDescriptor" class="text-break">
+    <span dir="auto">Class ProcessDescriptor</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Sandbox.html">Sandbox</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Sandbox.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Low-level Linux process-descriptor (pidfd) operations. A pidfd names exactly one
+process for its whole lifetime, so signalling or waiting through it can never reach
+a process that reused a recycled PID.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static class ProcessDescriptor</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">ProcessDescriptor</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.memberwiseclone">object.MemberwiseClone()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+  </dd></dl>
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Mauve_Sandbox_ProcessDescriptor_Close_" data-uid="Mauve.Sandbox.ProcessDescriptor.Close*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_ProcessDescriptor_Close_System_Int32_" data-uid="Mauve.Sandbox.ProcessDescriptor.Close(System.Int32)">
+    <span dir="auto">Close(int)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Closes a descriptor returned by <a class="xref" href="Mauve.Sandbox.ProcessDescriptor.html#Mauve_Sandbox_ProcessDescriptor_Open_System_Int32_">Open(int)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static void Close(int processDescriptor)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>processDescriptor</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_ProcessDescriptor_HasExited_" data-uid="Mauve.Sandbox.ProcessDescriptor.HasExited*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_ProcessDescriptor_HasExited_System_Int32_" data-uid="Mauve.Sandbox.ProcessDescriptor.HasExited(System.Int32)">
+    <span dir="auto">HasExited(int)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reports, without blocking, whether the process behind the pidfd has exited.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool HasExited(int processDescriptor)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>processDescriptor</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_ProcessDescriptor_InterpretPoll_" data-uid="Mauve.Sandbox.ProcessDescriptor.InterpretPoll*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_ProcessDescriptor_InterpretPoll_System_Int32_System_Int16_" data-uid="Mauve.Sandbox.ProcessDescriptor.InterpretPoll(System.Int32,System.Int16)">
+    <span dir="auto">InterpretPoll(int, short)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Decides whether a <code>poll</code> result on a pidfd proves the process exited.
+A pidfd signals exit with <code>POLLIN</code>; the kernel adds <code>POLLHUP</code> once the task has
+also been reaped, so <code>POLLIN | POLLHUP</code> still proves exit. <code>POLLERR</code>,
+<code>POLLNVAL</code>, and <code>POLLHUP</code> without <code>POLLIN</code> mean the handle is unusable and
+are never reported as an exit, because callers treat &quot;exited&quot; as proof that the
+process is gone.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool InterpretPoll(int readyDescriptors, short returnedEvents)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>readyDescriptors</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+    <dt><code>returnedEvents</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int16">short</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_ProcessDescriptor_Open_" data-uid="Mauve.Sandbox.ProcessDescriptor.Open*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_ProcessDescriptor_Open_System_Int32_" data-uid="Mauve.Sandbox.ProcessDescriptor.Open(System.Int32)">
+    <span dir="auto">Open(int)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Opens a close-on-exec pidfd for <code class="paramref">processId</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static int Open(int processId)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>processId</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_ProcessDescriptor_SendSignal_" data-uid="Mauve.Sandbox.ProcessDescriptor.SendSignal*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_ProcessDescriptor_SendSignal_System_Int32_System_Int32_" data-uid="Mauve.Sandbox.ProcessDescriptor.SendSignal(System.Int32,System.Int32)">
+    <span dir="auto">SendSignal(int, int)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sends <code class="paramref">signal</code> through the pidfd (<code>pidfd_send_signal</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static void SendSignal(int processDescriptor, int signal)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>processDescriptor</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+    <dt><code>signal</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_ProcessDescriptor_TryGetTerminationStatus_" data-uid="Mauve.Sandbox.ProcessDescriptor.TryGetTerminationStatus*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_ProcessDescriptor_TryGetTerminationStatus_System_Int32_System_Nullable_System_Int32___System_Nullable_System_Int32___" data-uid="Mauve.Sandbox.ProcessDescriptor.TryGetTerminationStatus(System.Int32,System.Nullable{System.Int32}@,System.Nullable{System.Int32}@)">
+    <span dir="auto">TryGetTerminationStatus(int, out int?, out int?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the termination status of an exited child without reaping it
+(<code>waitid(P_PIDFD, WEXITED | WNOHANG | WNOWAIT)</code>). Returns false when the process is
+still running or is not a child of the caller (for example after it was reparented).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool TryGetTerminationStatus(int processDescriptor, out int? exitCode, out int? terminatingSignal)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>processDescriptor</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+    <dt><code>exitCode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+    <dd></dd>
+    <dt><code>terminatingSignal</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_ProcessDescriptor_TryReap_" data-uid="Mauve.Sandbox.ProcessDescriptor.TryReap*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_ProcessDescriptor_TryReap_System_Int32_System_Nullable_System_Int32___System_Nullable_System_Int32___" data-uid="Mauve.Sandbox.ProcessDescriptor.TryReap(System.Int32,System.Nullable{System.Int32}@,System.Nullable{System.Int32}@)">
+    <span dir="auto">TryReap(int, out int?, out int?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reaps an exited child through its pidfd and returns its status. Returns false when the
+process is still running or is not the caller's child.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool TryReap(int processDescriptor, out int? exitCode, out int? terminatingSignal)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>processDescriptor</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+    <dt><code>exitCode</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+    <dd></dd>
+    <dt><code>terminatingSignal</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>?</dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Sandbox documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
