@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Packs llms.txt at the package root with its documentation links pinned to the package version
+    (https://mauve.github.io/Mauve.Sandbox/latest/ becomes .../<PackageVersion>/).
+  -->
+  <PropertyGroup>
+    <MauveSandboxLlmsTxtSource>$(MSBuildThisFileDirectory)../../llms.txt</MauveSandboxLlmsTxtSource>
+    <MauveSandboxLlmsTxtPath>$(BaseIntermediateOutputPath)llms/llms.txt</MauveSandboxLlmsTxtPath>
+  </PropertyGroup>
+
+  <Target Name="GenerateMauveSandboxLlmsTxt">
+    <PropertyGroup>
+      <_MauveSandboxLlmsTxt>$([System.IO.File]::ReadAllText('$(MauveSandboxLlmsTxtSource)').Replace('https://mauve.github.io/Mauve.Sandbox/latest/', 'https://mauve.github.io/Mauve.Sandbox/$(PackageVersion)/').TrimEnd())</_MauveSandboxLlmsTxt>
+    </PropertyGroup>
+    <!-- Escape so that semicolons in the text are not treated as item separators. -->
+    <WriteLinesToFile File="$(MauveSandboxLlmsTxtPath)" Lines="$([MSBuild]::Escape('$(_MauveSandboxLlmsTxt)'))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+</Project>

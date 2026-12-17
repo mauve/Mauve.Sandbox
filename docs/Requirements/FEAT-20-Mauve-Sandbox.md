@@ -17,8 +17,9 @@ namespaces. Managed cgroup creation, limits, usage, kill and drain, and kernel
 enforcement of the eBPF device and egress programs are covered by opt-in
 privileged tests (`MAUVE_SANDBOX_PRIVILEGED_TESTS=1` as root). These are
 **PROTECTED/ENVIRONMENT-GATED** and are evidence only where that lane ran.
-Root-mode Fleet workload creation on the appliance and the QEMU seccomp lane are
-**PROTECTED/ENVIRONMENT-GATED**. Landlock TCP-port and scope rules need Landlock
+Root-mode workload creation on an appliance and QEMU seccomp validation are
+**PROTECTED/ENVIRONMENT-GATED** and are owned by consuming repositories such as
+Mauve.Fleet, not by this repository. Landlock TCP-port and scope rules need Landlock
 ABI 4 and 6 and fail closed on older kernels. The relink-kit release asset,
 seccomp user-notification supervision helpers, cross-compiled launchers for
 RIDs other than the build host's, and NuGet packaging that keeps the
@@ -26,7 +27,7 @@ RIDs other than the build host's, and NuGet packaging that keeps the
 
 ## Capability
 
-A Fleet-independent .NET library builds an immutable, validated sandbox
+A standalone .NET library builds an immutable, validated sandbox
 specification and runs a process in a set of Linux namespaces through a pinned,
 SHA-256-verified native launcher. Callers choose privilege (root, rootless, or
 automatic), namespaces, network mode, identity mappings, capabilities, resource
@@ -37,19 +38,19 @@ exposure policy for any child file descriptor (including stdin, stdout, and
 stderr), generic filesystem mounts including overlay roots, launcher-executed
 file-operation batches that do not exec workload code, a declarative seccomp
 policy, the lifetime model, and lifecycle hooks.
-Mauve.Fleet supplies its policy values through `FleetSandboxProfile`.
+Consumers supply their own policy values; Mauve.Fleet is one such consumer.
 
 ## Context
 
-The workload launcher was Fleet-specific: it hard-coded the network namespace
+The workload launcher was originally written inside Mauve.Fleet: it hard-coded the network namespace
 path, identity, mounts, and a raw-BPF seccomp allowlist without an architecture
 check, and shared its control output with workload stdout. `Mauve.Sandbox`
-separates mechanism (this feature) from policy (FEAT-09 Fleet profile) so the
-sandbox can be reused and extracted later. It depends only on the BCL and
+separates mechanism (this feature) from caller policy so the sandbox is reusable
+and lives in its own repository. It depends only on the BCL and
 `Microsoft.Extensions.Logging.Abstractions`, never on a `Mauve.Fleet*` project
-([ADR-0018](../docs/architecture/ADR-0018-reusable-sandbox-and-libseccomp.md)).
+([ADR-0018](../Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md)).
 Managed cgroups, Landlock, and the hand-assembled cgroup eBPF programs follow
-[ADR-0019](../docs/architecture/ADR-0019-sandbox-cgroups-landlock-and-ebpf.md).
+[ADR-0019](../Architecture/ADR-0019-sandbox-cgroups-landlock-and-ebpf.md).
 
 ## Requirements
 
@@ -134,9 +135,9 @@ kernel features MUST fail with `MS-SANDBOX-0004`.
 The development-only `eng/run-in-mapped-userns.sh` helper and rootless test
 fixtures MUST match numeric owners in both subordinate-ID files against the
 caller's account UID, while using the caller's primary GID for its own group
-mapping. Missing allocations MUST fail with error `MF-BUILD-0026`; provision
+mapping. Missing allocations MUST fail with error `MS-SANDBOX-0105`; provision
 at least 65535 subordinate IDs for the caller in both files before retrying.
-Invoking the helper without a command MUST fail with `MF-BUILD-0001`.
+Invoking the helper without a command MUST fail with `MS-SANDBOX-0101`.
 
 **Acceptance:** builder tests cover privilege matching, mandatory namespaces,
 network-mode derivation, and rootless restrictions including accepted and
@@ -232,7 +233,7 @@ cgroup, pin the target by pidfd, prove cgroup membership, and then join every
 target namespace and root before applying identity, descriptors, and seccomp.
 
 **Acceptance:** builder tests reject create-only settings in join mode;
-FEAT-17-004 regression guards pin the launcher order.
+`SecurityGateRegressionTests` pin the launcher order.
 
 **Security:** join mode cannot attach to a process outside the authorised cgroup
 or PID 1, and cannot bring its own rootfs or network namespace.
@@ -256,10 +257,10 @@ beyond the executable path.
 ### FEAT-20-011 - Product-scoped diagnostic catalogue
 
 Every visible sandbox warning or error MUST use a stable `MS-SANDBOX-NNNN` code
-catalogued in `SandboxErrorCodes` and discovered by repository governance.
+catalogued in `SandboxErrorCodes` and documented in `docs/ERROR_CODES.md`.
 
-**Acceptance:** a catalogue test pins the codes; governance validates them with
-the `MF-` catalogue.
+**Acceptance:** a catalogue test pins the codes; `docs/ERROR_CODES.md` documents every code and the governance validator checks the
+repository.
 
 **Security:** operators can identify sandbox failures without reading source.
 
@@ -515,16 +516,16 @@ them. The privileged lane runs with
 `MAUVE_SANDBOX_PRIVILEGED_TESTS=1` as root on a writable cgroup v2 hierarchy and
 covers managed cgroups, privileged file-operation device nodes, and kernel enforcement of the eBPF programs
 (`CgroupTests`). Gated tests declare their lane with
-`FeatureFact(..., Requires = SandboxTestLane.X)`. When the lane's environment
+`[Fact(Requires = SandboxTestLane.X)]`. When the lane's environment
 variable, effective UID, Landlock ABI, or `/bin/bash` requirement is not met,
 xUnit reports the test as **skipped** with the reason in the test log, so a
 skipped lane is never counted as a pass. `PerformanceTests` records spec
 serialization and eBPF generation allocations, plus rootless start-to-exit
 latency, against `tests/Mauve.Sandbox.Tests/performance-baseline.json` and
 writes `artifacts/perf/mauve-sandbox-<arch>.json` (FEAT-20-020).
-`SecurityGateRegressionTests` guard the launcher source. Root-mode creation, QEMU
-seccomp (`QemuSeccompTests`), and Azure lanes are environment-gated and are not
-evidence unless they ran.
+`SecurityGateRegressionTests` guard the launcher source. Root-mode appliance
+creation and QEMU seccomp lanes live in consuming repositories and are not
+evidence for this repository.
 
 ## Diagrams
 
@@ -532,7 +533,7 @@ evidence unless they ran.
 
 ```mermaid
 flowchart LR
-    FLEET["Mauve.Fleet.Kernel<br/>FleetSandboxProfile"] --> SANDBOX["Mauve.Sandbox<br/>SandboxBuilder / SandboxLauncher"]
+    CONSUMER["Consumer application<br/>caller-owned policy"] --> SANDBOX["Mauve.Sandbox<br/>SandboxBuilder / SandboxLauncher"]
     SANDBOX -->|"posix_spawn + --control-fd"| LAUNCHER["mauve-sandbox-launcher<br/>(libseccomp 2.6.0 static)"]
     LAUNCHER -->|"Landlock + seccomp, exec"| WORKLOAD["Sandboxed process"]
     SANDBOX -->|"file-operation batch"| LAUNCHER

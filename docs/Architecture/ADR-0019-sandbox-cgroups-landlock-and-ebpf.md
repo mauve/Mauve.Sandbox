@@ -64,7 +64,7 @@ pinned libseccomp (ADR-0018).
      callers therefore run without eBPF; callers needing it must use root.
    - IPv4-mapped IPv6 destinations are evaluated by the IPv4 rules, and rules
      cannot name mapped networks.
-4. **Fleet adoption.** Fleet keeps its own generation cgroup (staging,
+4. **Fleet adoption (in Mauve.Fleet, not this repository).** Fleet keeps its own generation cgroup (staging,
    ADR-0002). When the cgroup is staged, Fleet attaches the standard device
    allowlist and an egress denial of the Azure platform endpoints (IMDS
    link-local and Wireserver).

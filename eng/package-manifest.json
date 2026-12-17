@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "packages": [
+    {
+      "id": "Mauve.Sandbox",
+      "requireSymbols": true,
+      "requireLicenseFile": true,
+      "licenseExpression": "MIT",
+      "requireRepositoryCommit": true,
+      "repositoryUrl": "https://github.com/mauve/Mauve.Sandbox",
+      "requiredFiles": ["lib/net10.0/Mauve.Sandbox.dll", "llms.txt"],
+      "dependencies": [
+        { "id": "Microsoft.Extensions.Logging.Abstractions", "version": "10.0.0" }
+      ]
+    }
+  ]
+}

@@ -9,13 +9,18 @@
     <LibseccompHostArgument Condition="'$(NativeHostTriplet)' != ''">--host &quot;$(NativeHostTriplet)&quot;</LibseccompHostArgument>
     <LibseccompDirectory>$(NativeIntermediateDirectory)/libseccomp</LibseccompDirectory>
     <NativeLauncherOutput>$(NativeOutputDirectory)/mauve-sandbox-launcher</NativeLauncherOutput>
-    <!-- Keep identical to the launcher target in eng/bam/native.js. -->
+    <!-- Keep identical to the launcher build in .github/workflows/release.yml. -->
     <NativeLauncherFlags>-O2 -pipe -std=c17 -Wall -Wextra -Werror -Wconversion -Wformat=2 -Wshadow -fstack-protector-strong -Wl,-z,relro,-z,now</NativeLauncherFlags>
   </PropertyGroup>
 
+  <!-- musl launchers are cross-built with a musl toolchain (NativeCompiler, NativeHostTriplet) and linked statically. -->
+  <PropertyGroup Condition="$(NativeRuntimeIdentifier.StartsWith('linux-musl-'))">
+    <NativeLauncherFlags>$(NativeLauncherFlags) -static</NativeLauncherFlags>
+  </PropertyGroup>
+
   <Target Name="ValidateNativeRuntimeIdentifier">
-    <Error Condition="'$(NativeRuntimeIdentifier)' != 'linux-x64' and '$(NativeRuntimeIdentifier)' != 'linux-arm64'"
-           Text="[MS-SANDBOX-0104] The native launcher requires linux-x64 or linux-arm64." />
+    <Error Condition="'$(NativeRuntimeIdentifier)' != 'linux-x64' and '$(NativeRuntimeIdentifier)' != 'linux-arm64' and '$(NativeRuntimeIdentifier)' != 'linux-musl-x64' and '$(NativeRuntimeIdentifier)' != 'linux-musl-arm64'"
+           Text="[MS-SANDBOX-0104] The native launcher requires linux-x64, linux-arm64, linux-musl-x64 or linux-musl-arm64." />
   </Target>
 
   <!-- Fetches the pinned libseccomp source (eng/versions.env) and builds it as a static library. -->

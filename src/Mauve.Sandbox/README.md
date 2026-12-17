@@ -6,11 +6,11 @@ confined process. It drives a small native helper, `mauve-sandbox-launcher`
 with a fluent C# builder.
 
 The requirements are in
-[FEAT-20](../../Requirements/FEAT-20-Mauve-Sandbox.md). The design decisions are in
-[ADR-0018](../../docs/architecture/ADR-0018-reusable-sandbox-and-libseccomp.md) and
-[ADR-0019](../../docs/architecture/ADR-0019-sandbox-cgroups-landlock-and-ebpf.md).
+[FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/main/docs/Requirements/FEAT-20-Mauve-Sandbox.md). The design decisions are in
+[ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/main/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md) and
+[ADR-0019](https://github.com/mauve/Mauve.Sandbox/blob/main/docs/Architecture/ADR-0019-sandbox-cgroups-landlock-and-ebpf.md).
 Diagnostic codes use the `MS-SANDBOX-NNNN` prefix and are listed in
-[ERROR_CODES.md](../../docs/ERROR_CODES.md).
+[ERROR_CODES.md](https://github.com/mauve/Mauve.Sandbox/blob/main/docs/ERROR_CODES.md).
 
 ## Why it exists
 
@@ -20,8 +20,7 @@ separates the generic **mechanism** from the caller's **policy**:
 
 - **Reusable and independent.** It depends only on the BCL and
   `Microsoft.Extensions.Logging.Abstractions`, and never on a `Mauve.Fleet`
-  package (enforced by governance check `MF-GOV-0009`). Fleet is just one
-  policy profile on top of it.
+  package. Fleet is just one policy profile on top of it.
 - **Fail closed.** The whole spec is validated in managed code and again in the
   launcher before any privileged change. If a requested control can't be
   provided (an unknown syscall, a missing Landlock ABI, an undelegated cgroup,
@@ -282,7 +281,7 @@ Disposing a suspended sandbox aborts it without ever running the program.
 ## Testing
 
 Portable tests live in `tests/Mauve.Sandbox.Tests`. Environment-gated tests
-declare their lane with `FeatureFact(..., Requires = SandboxTestLane.X)` and are
+declare their lane with `[Fact(Requires = SandboxTestLane.X)]` and are
 reported as **skipped**, with the reason, when the lane is unavailable:
 
 ```bash

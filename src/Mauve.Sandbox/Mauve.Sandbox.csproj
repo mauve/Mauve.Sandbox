@@ -24,14 +24,23 @@
         <IncludeSymbols>true</IncludeSymbols>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
         <EmbedUntrackedSources>true</EmbedUntrackedSources>
+        <EnablePackageValidation>true</EnablePackageValidation>
+        <MauveGovernanceChangelogPath>$(MSBuildThisFileDirectory)../../CHANGELOG.md</MauveGovernanceChangelogPath>
     </PropertyGroup>
     <ItemGroup>
+        <PackageReference Include="Mauve.Governance.Build" PrivateAssets="all" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     </ItemGroup>
     <ItemGroup>
         <None Include="README.md" Pack="true" PackagePath="/" />
         <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     </ItemGroup>
+    <Import Project="../../eng/docs/Llms.targets" />
+    <Target Name="AddMauveSandboxLlmsTxtToPackage" BeforeTargets="_GetPackageFiles" DependsOnTargets="GenerateMauveSandboxLlmsTxt">
+        <ItemGroup>
+            <None Include="$(MauveSandboxLlmsTxtPath)" Pack="true" PackagePath="/" />
+        </ItemGroup>
+    </Target>
     <ItemGroup>
         <InternalsVisibleTo Include="Mauve.Sandbox.Tests" />
     </ItemGroup>

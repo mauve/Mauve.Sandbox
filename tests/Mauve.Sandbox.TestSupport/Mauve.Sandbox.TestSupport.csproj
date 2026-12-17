@@ -26,7 +26,7 @@
 
   <!--
     FEAT-20-011: Mauve.Sandbox test support is independent of every Mauve.Fleet
-    project so the package and its tests can be extracted together.
+    project.
   -->
   <ItemGroup>
     <InternalsVisibleTo Include="Mauve.Sandbox.Tests" />

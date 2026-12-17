@@ -2,6 +2,10 @@
 
 **Status:** Accepted
 
+> This ADR was written in Mauve.Fleet and moved with `Mauve.Sandbox` into its own
+> repository. References to Fleet describe its original consumer; Fleet-side
+> adoption is tracked in the Mauve.Fleet repository.
+
 ## Context
 
 The workload launcher (`mauve-fleet-launcher`) and its managed callers hard-coded
@@ -14,19 +18,18 @@ launcher also reported the workload PID on the same pipe as workload stdout and
 wrote its own errors to workload stderr. A managed name-to-number table mapped
 names to x86_64 numbers on every architecture.
 
-The sandbox is useful beyond the appliance, and the goal is to extract it later.
+The sandbox is useful beyond the appliance, so it became its own product.
 FEAT-09 required raw BPF with no libseccomp, the naming conventions required a
 `Mauve.Fleet.*` root, and diagnostics required the `MF-` prefix.
 
 ## Decision
 
 1. **Separate product root.** The sandbox is `Mauve.Sandbox` (managed) and
-   `native/mauve-sandbox-launcher` (C17). It is a separate product root, intended
-   for extraction. It depends only on the BCL and
+   `native/mauve-sandbox-launcher` (C17). It is a separate product root and repository. It depends only on the BCL and
    `Microsoft.Extensions.Logging.Abstractions`, never on a `Mauve.Fleet*` project
-   or package, and contains no Fleet paths or `MF-` codes. Repository
-   governance enforces the dependency direction (`MF-GOV-0009`). Mauve.Fleet
-   expresses its policy as `FleetSandboxProfile` in `Mauve.Fleet.Kernel`.
+   or package, and contains no Fleet paths or `MF-` codes. This repository has no
+   Fleet reference by construction; Mauve.Fleet expresses its policy as
+   `FleetSandboxProfile` in `Mauve.Fleet.Kernel` on top of the published package.
 2. **Mechanism, not policy.** Interop needed by the sandbox (posix_spawn,
    pidfd, SCM_RIGHTS, waitid, namespace and process helpers) moves into
    `Mauve.Sandbox` and is removed from `Mauve.Fleet.Kernel`.
@@ -42,15 +45,15 @@ FEAT-09 required raw BPF with no libseccomp, the naming conventions required a
    declarative rules. The launcher resolves names for the native architecture
    only, sets `SCMP_FLTATR_ACT_BADARCH=KILL_PROCESS` and NO_NEW_PRIVS, and
    fails closed on an unknown mandatory syscall. The source tarball is pinned by
-   SHA-256 in `image/versions.env`, fetched and verified by
+   SHA-256 in `eng/versions.env`, fetched and verified by
    `eng/fetch-libseccomp.sh`, and built by `eng/build-libseccomp.sh` for the
-   local launcher build and for musl x64/arm64 in `eng/bam/native.js`.
+   local launcher build and for every RID in the release workflow.
    The managed `SeccompFilterBuilder` and the managed syscall table are deleted;
    libseccomp is the single source of truth. An `--export-pfc`/`--export-bpf`
    mode renders a policy without privileges for audits and tests.
 6. **Diagnostics.** Sandbox diagnostics use the `MS-SANDBOX-NNNN` prefix,
-   catalogued in `src/Mauve.Sandbox/SandboxErrorCodes.cs` and validated by the
-   same governance catalogue rules as `MF-` codes.
+   catalogued in `src/Mauve.Sandbox/SandboxErrorCodes.cs` and documented in
+   `docs/ERROR_CODES.md`.
 
 ### Licence obligations
 
@@ -87,4 +90,4 @@ mount, or identity change, and a parse failure exits without side effects.
   the parser bounds above and the pinned source mitigate this.
 - Fleet keeps its policy (default-v1 parity). default-v2 tightens it and remains
   **PARTIAL**: it has run under QEMU on x86_64 only, not aarch64 or Azure.
-- `Mauve.Sandbox` can be extracted without untangling Fleet dependencies.
+- `Mauve.Sandbox` lives in its own repository without Fleet dependencies.
