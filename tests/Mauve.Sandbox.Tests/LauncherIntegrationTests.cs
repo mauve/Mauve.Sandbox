@@ -14,15 +14,15 @@ namespace Mauve.Sandbox.Tests;
 /// namespaces and is reported as skipped unless <c>MAUVE_SANDBOX_ROOTLESS_TESTS=1</c> is set, so a
 /// default run visibly carries no rootless-lane evidence.
 /// </summary>
+[TestClass]
 public sealed class LauncherIntegrationTests
 {
     private static readonly string LauncherPath = typeof(LauncherIntegrationTests).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "SandboxLauncherPath").Value!;
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-007")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-007 Declarative seccomp via libseccomp")]
     public async Task Seccomp_export_renders_the_policy_for_the_native_architecture()
     {
         var policy = new SeccompPolicy(
@@ -35,8 +35,8 @@ public sealed class LauncherIntegrationTests
             ]);
         var spec = SandboxBuilderTests.Valid().WithSeccomp(policy).Build();
 
-        var pfc = Encoding.ASCII.GetString(await Launcher().ExportSeccompAsync(spec, SeccompExportFormat.Pfc).ConfigureAwait(false));
-        var bpf = await Launcher().ExportSeccompAsync(spec, SeccompExportFormat.Bpf).ConfigureAwait(false);
+        var pfc = Encoding.ASCII.GetString(await Launcher().ExportSeccompAsync(spec, SeccompExportFormat.Pfc, TestContext.CancellationToken).ConfigureAwait(false));
+        var bpf = await Launcher().ExportSeccompAsync(spec, SeccompExportFormat.Bpf, TestContext.CancellationToken).ConfigureAwait(false);
 
         Assert.Contains("execve", pfc, StringComparison.Ordinal);
         Assert.Contains("ptrace", pfc, StringComparison.Ordinal);
@@ -45,13 +45,12 @@ public sealed class LauncherIntegrationTests
         Assert.Contains(Environment.Is64BitProcess && RuntimeInformation.ProcessArchitecture
             == Architecture.X64 ? "x86_64" : "aarch64", pfc, StringComparison.Ordinal);
         Assert.DoesNotContain("x32", pfc, StringComparison.Ordinal);
-        Assert.NotEmpty(bpf);
-        Assert.Equal(0, bpf.Length % 8);
+        Assert.IsNotEmpty(bpf);
+        Assert.AreEqual(0, bpf.Length % 8);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-007")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-007 Declarative seccomp via libseccomp")]
     public async Task Policy_only_seccomp_export_needs_no_full_spec()
     {
         var policy = new SeccompPolicy(
@@ -59,15 +58,14 @@ public sealed class LauncherIntegrationTests
             [new SeccompRule("execve", SeccompAction.Allow), new SeccompRule("exit_group", SeccompAction.Allow)]);
 
         var pfc = Encoding.ASCII.GetString(
-            await Launcher().ExportSeccompAsync(policy, SeccompExportFormat.Pfc).ConfigureAwait(false));
+            await Launcher().ExportSeccompAsync(policy, SeccompExportFormat.Pfc, TestContext.CancellationToken).ConfigureAwait(false));
 
         Assert.Contains("execve", pfc, StringComparison.Ordinal);
         Assert.Contains("KILL_PROCESS", pfc, StringComparison.Ordinal);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-007")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-007 Declarative seccomp via libseccomp")]
     public async Task Unknown_mandatory_syscalls_fail_closed_with_a_spec_failure()
     {
         var policy = new SeccompPolicy(
@@ -75,16 +73,15 @@ public sealed class LauncherIntegrationTests
             [new SeccompRule("no_such_syscall_for_tests", SeccompAction.KillProcess)]);
         var spec = SandboxBuilderTests.Valid().WithSeccomp(policy).Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(
-            () => Launcher().ExportSeccompAsync(spec, SeccompExportFormat.Pfc)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(
+            () => Launcher().ExportSeccompAsync(spec, SeccompExportFormat.Pfc, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.SpecRejected, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.SpecRejected, failure.Code);
         Assert.Contains("no_such_syscall_for_tests", failure.Detail, StringComparison.Ordinal);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-010")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-010 Structured telemetry")]
     public async Task Rejected_launches_are_counted_with_their_diagnostic_code()
     {
         var outcomes = new System.Collections.Concurrent.ConcurrentBag<string>();
@@ -112,15 +109,14 @@ public sealed class LauncherIntegrationTests
             [new SeccompRule("no_such_syscall_for_tests", SeccompAction.KillProcess)]);
         var spec = SandboxBuilderTests.Valid().WithSeccomp(policy).Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.SpecRejected, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.SpecRejected, failure.Code);
         Assert.Contains(SandboxErrorCodes.SpecRejected, outcomes);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task Root_directory_handle_rejects_a_regular_file_before_namespaces()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -129,15 +125,14 @@ public sealed class LauncherIntegrationTests
             .WithSeccomp(SeccompPolicy.AllowAll)
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
-        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+        Assert.AreEqual(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.AreEqual(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [Fact(Requires = SandboxTestLane.NonRoot)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod(Requires = SandboxTestLane.NonRoot)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task Root_directory_handle_fails_closed_for_rootless_launches()
     {
         using var root = OpenDirectory(Path.GetTempPath());
@@ -146,14 +141,13 @@ public sealed class LauncherIntegrationTests
             .WithSeccomp(SeccompPolicy.AllowAll)
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task Directory_handle_mount_rejects_a_regular_file_before_namespaces()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -161,15 +155,14 @@ public sealed class LauncherIntegrationTests
             .AddMount(SandboxMount.BindDirectoryHandle(file, "/workspace"))
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
-        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+        Assert.AreEqual(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.AreEqual(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task File_handle_mount_rejects_a_directory_before_namespaces()
     {
         using var directory = OpenDirectory(Path.GetTempPath());
@@ -177,15 +170,14 @@ public sealed class LauncherIntegrationTests
             .AddMount(SandboxMount.BindFileHandle(directory, "/workspace"))
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
-        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+        Assert.AreEqual(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.AreEqual(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-017")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-017 Generic filesystem mounts")]
     public async Task Filesystem_directory_parameter_rejects_a_regular_file_before_namespaces()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -194,15 +186,14 @@ public sealed class LauncherIntegrationTests
                 [SandboxFileSystemParameter.Directory("lowerdir+", file)], "/merged"))
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
-        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+        Assert.AreEqual(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.AreEqual(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-017")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-017 Generic filesystem mounts")]
     public async Task Root_filesystem_directory_parameter_rejects_a_regular_file_before_namespaces()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -212,15 +203,14 @@ public sealed class LauncherIntegrationTests
             .WithSeccomp(SeccompPolicy.AllowAll)
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.DescriptorRejected, failure.Code);
-        Assert.Equal(SandboxStage.Descriptors, failure.Stage);
+        Assert.AreEqual(SandboxErrorCodes.DescriptorRejected, failure.Code);
+        Assert.AreEqual(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [Fact(Requires = SandboxTestLane.NonRoot)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-017")]
+    [TestMethod(Requires = SandboxTestLane.NonRoot)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-017 Generic filesystem mounts")]
     public async Task Filesystem_directory_parameters_fail_closed_for_rootless_launches()
     {
         using var directory = OpenDirectory(Path.GetTempPath());
@@ -229,14 +219,13 @@ public sealed class LauncherIntegrationTests
                 [SandboxFileSystemParameter.Directory("lowerdir+", directory)], "/merged"))
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-017")]
+    [TestMethod(Requires = SandboxTestLane.Privileged)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-017 Generic filesystem mounts")]
     public async Task Filesystem_directory_parameters_survive_source_path_replacement()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -253,14 +242,14 @@ public sealed class LauncherIntegrationTests
         try
         {
             File.Copy(shell, Path.Combine(root, "bin", "busybox"));
-            await File.WriteAllTextAsync(Path.Combine(lower, "value"), "pinned").ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(lower, "value"), "pinned", TestContext.CancellationToken).ConfigureAwait(false);
             using var rootHandle = OpenDirectory(root);
             using var lowerHandle = OpenDirectory(lower);
             using var upperHandle = OpenDirectory(upper);
             using var workHandle = OpenDirectory(work);
             Directory.Move(lower, original);
             _ = Directory.CreateDirectory(lower);
-            await File.WriteAllTextAsync(Path.Combine(lower, "value"), "replacement").ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(lower, "value"), "replacement", TestContext.CancellationToken).ConfigureAwait(false);
 
             var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
                     "read -r value < /merged/value; printf '%s' \"$value\"; echo output > /merged/result")
@@ -278,18 +267,18 @@ public sealed class LauncherIntegrationTests
                 .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
                 .WithSeccomp(SeccompPolicy.AllowAll)
                 .Build();
-            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
             await using (sandbox.ConfigureAwait(false))
             {
                 using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
-                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
-                Assert.Equal(0, status.ExitCode);
-                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+                var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+                Assert.AreEqual(0, status.ExitCode);
+                Assert.AreEqual("pinned", await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false));
             }
 
-            Assert.Equal("output\n", await File.ReadAllTextAsync(Path.Combine(upper, "result")).ConfigureAwait(false));
-            Assert.Equal("replacement", await File.ReadAllTextAsync(Path.Combine(lower, "value")).ConfigureAwait(false));
-            Assert.False(File.Exists(Path.Combine(original, "result")));
+            Assert.AreEqual("output\n", await File.ReadAllTextAsync(Path.Combine(upper, "result"), TestContext.CancellationToken).ConfigureAwait(false));
+            Assert.AreEqual("replacement", await File.ReadAllTextAsync(Path.Combine(lower, "value"), TestContext.CancellationToken).ConfigureAwait(false));
+            Assert.IsFalse(File.Exists(Path.Combine(original, "result")));
         }
         finally
         {
@@ -297,9 +286,8 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-017")]
+    [TestMethod(Requires = SandboxTestLane.Privileged)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-017 Generic filesystem mounts")]
     public async Task Root_filesystem_mount_accepts_directory_parameters()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -313,7 +301,7 @@ public sealed class LauncherIntegrationTests
         try
         {
             File.Copy(shell, Path.Combine(lower, "bin", "busybox"));
-            await File.WriteAllTextAsync(Path.Combine(lower, "value"), "pinned").ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(lower, "value"), "pinned", TestContext.CancellationToken).ConfigureAwait(false);
             using var lowerHandle = OpenDirectory(lower);
             using var upperHandle = OpenDirectory(upper);
             using var workHandle = OpenDirectory(work);
@@ -332,17 +320,17 @@ public sealed class LauncherIntegrationTests
                 .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
                 .WithSeccomp(SeccompPolicy.AllowAll)
                 .Build();
-            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
             await using (sandbox.ConfigureAwait(false))
             {
                 using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
-                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
-                Assert.Equal(0, status.ExitCode);
-                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+                var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+                Assert.AreEqual(0, status.ExitCode);
+                Assert.AreEqual("pinned", await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false));
             }
 
-            Assert.Equal("output\n", await File.ReadAllTextAsync(Path.Combine(upper, "result")).ConfigureAwait(false));
-            Assert.False(File.Exists(Path.Combine(lower, "result")));
+            Assert.AreEqual("output\n", await File.ReadAllTextAsync(Path.Combine(upper, "result"), TestContext.CancellationToken).ConfigureAwait(false));
+            Assert.IsFalse(File.Exists(Path.Combine(lower, "result")));
         }
         finally
         {
@@ -350,9 +338,8 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.NonRoot)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod(Requires = SandboxTestLane.NonRoot)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task Directory_handle_mount_fails_closed_for_rootless_launches()
     {
         using var directory = OpenDirectory(Path.GetTempPath());
@@ -360,14 +347,13 @@ public sealed class LauncherIntegrationTests
             .AddMount(SandboxMount.BindDirectoryHandle(directory, "/workspace"))
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [Fact(Requires = SandboxTestLane.NonRoot)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod(Requires = SandboxTestLane.NonRoot)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task File_handle_mount_fails_closed_for_rootless_launches()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -375,14 +361,13 @@ public sealed class LauncherIntegrationTests
             .AddMount(SandboxMount.BindFileHandle(file, "/workspace"))
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod(Requires = SandboxTestLane.Privileged)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task File_handle_mount_survives_path_replacement_and_is_read_only()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -394,11 +379,11 @@ public sealed class LauncherIntegrationTests
         try
         {
             File.Copy(shell, Path.Combine(root, "bin", "busybox"));
-            await File.WriteAllTextAsync(source, "pinned").ConfigureAwait(false);
+            await File.WriteAllTextAsync(source, "pinned", TestContext.CancellationToken).ConfigureAwait(false);
             using var file = File.OpenHandle(source, FileMode.Open, FileAccess.Read);
             using var rootHandle = OpenDirectory(root);
             File.Move(source, original);
-            await File.WriteAllTextAsync(source, "replacement").ConfigureAwait(false);
+            await File.WriteAllTextAsync(source, "replacement", TestContext.CancellationToken).ConfigureAwait(false);
 
             var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
                     "read -r value < /workspace; printf '%s' \"$value\"; " +
@@ -411,17 +396,17 @@ public sealed class LauncherIntegrationTests
                 .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
                 .WithSeccomp(SeccompPolicy.AllowAll)
                 .Build();
-            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
             await using (sandbox.ConfigureAwait(false))
             {
                 using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
-                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
-                Assert.Equal(0, status.ExitCode);
-                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+                var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+                Assert.AreEqual(0, status.ExitCode);
+                Assert.AreEqual("pinned", await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false));
             }
 
-            Assert.Equal("pinned", await File.ReadAllTextAsync(original).ConfigureAwait(false));
-            Assert.Equal("replacement", await File.ReadAllTextAsync(source).ConfigureAwait(false));
+            Assert.AreEqual("pinned", await File.ReadAllTextAsync(original, TestContext.CancellationToken).ConfigureAwait(false));
+            Assert.AreEqual("replacement", await File.ReadAllTextAsync(source, TestContext.CancellationToken).ConfigureAwait(false));
         }
         finally
         {
@@ -429,9 +414,8 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod(Requires = SandboxTestLane.Privileged)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task Directory_handle_mount_survives_path_replacement_and_is_read_only()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -444,12 +428,12 @@ public sealed class LauncherIntegrationTests
         try
         {
             File.Copy(shell, Path.Combine(root, "bin", "busybox"));
-            await File.WriteAllTextAsync(Path.Combine(source, "value"), "pinned").ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(source, "value"), "pinned", TestContext.CancellationToken).ConfigureAwait(false);
             using var directory = OpenDirectory(source);
             using var rootHandle = OpenDirectory(root);
             Directory.Move(source, original);
             _ = Directory.CreateDirectory(source);
-            await File.WriteAllTextAsync(Path.Combine(source, "value"), "replacement").ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(source, "value"), "replacement", TestContext.CancellationToken).ConfigureAwait(false);
 
             var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
                     "read -r value < /workspace/value; printf '%s' \"$value\"; " +
@@ -462,17 +446,17 @@ public sealed class LauncherIntegrationTests
                 .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
                 .WithSeccomp(SeccompPolicy.AllowAll)
                 .Build();
-            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
             await using (sandbox.ConfigureAwait(false))
             {
                 using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
-                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
-                Assert.Equal(0, status.ExitCode);
-                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+                var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+                Assert.AreEqual(0, status.ExitCode);
+                Assert.AreEqual("pinned", await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false));
             }
 
-            Assert.False(File.Exists(Path.Combine(original, "forbidden")));
-            Assert.Equal("replacement", await File.ReadAllTextAsync(Path.Combine(source, "value")).ConfigureAwait(false));
+            Assert.IsFalse(File.Exists(Path.Combine(original, "forbidden")));
+            Assert.AreEqual("replacement", await File.ReadAllTextAsync(Path.Combine(source, "value"), TestContext.CancellationToken).ConfigureAwait(false));
         }
         finally
         {
@@ -480,18 +464,17 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged | SandboxTestLane.DescriptorMountFixture)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod(Requires = SandboxTestLane.Privileged | SandboxTestLane.DescriptorMountFixture)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task Descriptor_mounts_do_not_inherit_nested_mounts()
     {
         var fixture = Environment.GetEnvironmentVariable("MAUVE_SANDBOX_DESCRIPTOR_MOUNT_FIXTURE")!;
         var root = Path.Combine(fixture, "root");
         var workspace = Path.Combine(fixture, "workspace");
-        Assert.True(File.Exists(Path.Combine(root, "sub", "mounted")));
-        Assert.True(File.Exists(Path.Combine(workspace, "sub", "mounted")));
-        Assert.False(File.Exists(Path.Combine(root, "sub", "underlying")));
-        Assert.False(File.Exists(Path.Combine(workspace, "sub", "underlying")));
+        Assert.IsTrue(File.Exists(Path.Combine(root, "sub", "mounted")));
+        Assert.IsTrue(File.Exists(Path.Combine(workspace, "sub", "mounted")));
+        Assert.IsFalse(File.Exists(Path.Combine(root, "sub", "underlying")));
+        Assert.IsFalse(File.Exists(Path.Combine(workspace, "sub", "underlying")));
 
         using var rootHandle = OpenDirectory(root);
         using var workspaceHandle = OpenDirectory(workspace);
@@ -505,17 +488,16 @@ public sealed class LauncherIntegrationTests
             .AddMount(SandboxMount.BindDirectoryHandle(workspaceHandle, "/workspace"))
             .WithSeccomp(SeccompPolicy.AllowAll)
             .Build();
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         await using (sandbox.ConfigureAwait(false))
         {
-            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
-            Assert.Equal(0, status.ExitCode);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+            Assert.AreEqual(0, status.ExitCode);
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod(Requires = SandboxTestLane.Privileged)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task Root_directory_handle_survives_path_replacement_and_applies_read_only()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -526,11 +508,11 @@ public sealed class LauncherIntegrationTests
         try
         {
             File.Copy(shell, Path.Combine(root, "bin", "busybox"));
-            await File.WriteAllTextAsync(Path.Combine(root, "value"), "pinned").ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(root, "value"), "pinned", TestContext.CancellationToken).ConfigureAwait(false);
             using var handle = OpenDirectory(root);
             Directory.Move(root, original);
             _ = Directory.CreateDirectory(root);
-            await File.WriteAllTextAsync(Path.Combine(root, "value"), "replacement").ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(root, "value"), "replacement", TestContext.CancellationToken).ConfigureAwait(false);
 
             var spec = SandboxBuilder.Create("/bin/busybox", "/bin/busybox", "sh", "-c",
                     "read -r value < /value; printf '%s' \"$value\"; if echo changed > /forbidden 2>/dev/null; then exit 2; fi")
@@ -542,17 +524,17 @@ public sealed class LauncherIntegrationTests
                 .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
                 .WithSeccomp(SeccompPolicy.AllowAll)
                 .Build();
-            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
             await using (sandbox.ConfigureAwait(false))
             {
                 using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
-                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
-                Assert.Equal(0, status.ExitCode);
-                Assert.Equal("pinned", await output.ReadToEndAsync().ConfigureAwait(false));
+                var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+                Assert.AreEqual(0, status.ExitCode);
+                Assert.AreEqual("pinned", await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false));
             }
 
-            Assert.False(File.Exists(Path.Combine(original, "forbidden")));
-            Assert.Equal("replacement", await File.ReadAllTextAsync(Path.Combine(root, "value")).ConfigureAwait(false));
+            Assert.IsFalse(File.Exists(Path.Combine(original, "forbidden")));
+            Assert.AreEqual("replacement", await File.ReadAllTextAsync(Path.Combine(root, "value"), TestContext.CancellationToken).ConfigureAwait(false));
         }
         finally
         {
@@ -560,89 +542,83 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-001")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-001 Verified launcher execution")]
     public async Task Launcher_with_a_mismatched_digest_is_never_executed()
     {
         var launcher = new SandboxLauncher(LauncherPath, new byte[32]);
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(
-            () => launcher.ExportSeccompAsync(SandboxBuilderTests.Valid().Build(), SeccompExportFormat.Pfc)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(
+            () => launcher.ExportSeccompAsync(SandboxBuilderTests.Valid().Build(), SeccompExportFormat.Pfc, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxErrorCodes.LauncherVerificationFailed, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.LauncherVerificationFailed, failure.Code);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-001")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-001 Verified launcher execution")]
     public async Task Build_embedded_default_pin_is_the_deployed_runtime_launcher()
     {
         var runtimeIdentifier = SandboxLauncher.NormalizeRuntimeIdentifier(RuntimeInformation.RuntimeIdentifier, RuntimeInformation.ProcessArchitecture);
-        Assert.NotNull(runtimeIdentifier);
+        Assert.IsNotNull(runtimeIdentifier);
         var expectedPath = Path.Join(AppContext.BaseDirectory, "runtimes", runtimeIdentifier, "native", "mauve-sandbox-launcher");
         string builtDigest;
         using (var built = File.OpenRead(LauncherPath))
         {
-            builtDigest = Convert.ToHexStringLower(await SHA256.HashDataAsync(built).ConfigureAwait(false));
+            builtDigest = Convert.ToHexStringLower(await SHA256.HashDataAsync(built, TestContext.CancellationToken).ConfigureAwait(false));
         }
 
         string deployedDigest;
         using (var deployed = File.OpenRead(expectedPath))
         {
-            deployedDigest = Convert.ToHexStringLower(await SHA256.HashDataAsync(deployed).ConfigureAwait(false));
+            deployedDigest = Convert.ToHexStringLower(await SHA256.HashDataAsync(deployed, TestContext.CancellationToken).ConfigureAwait(false));
         }
 
         var launcher = new SandboxLauncher();
-        var pfc = await launcher.ExportSeccompAsync(SandboxBuilderTests.Valid().Build(), SeccompExportFormat.Pfc).ConfigureAwait(false);
+        var pfc = await launcher.ExportSeccompAsync(SandboxBuilderTests.Valid().Build(), SeccompExportFormat.Pfc, TestContext.CancellationToken).ConfigureAwait(false);
 
-        Assert.Equal(expectedPath, SandboxLauncher.DefaultLauncherPath);
-        Assert.Equal(expectedPath, launcher.LauncherPath);
-        Assert.Equal(builtDigest, SandboxLauncher.DefaultLauncherSha256);
-        Assert.Equal(builtDigest, deployedDigest);
-        Assert.NotEmpty(pfc);
+        Assert.AreEqual(expectedPath, SandboxLauncher.DefaultLauncherPath);
+        Assert.AreEqual(expectedPath, launcher.LauncherPath);
+        Assert.AreEqual(builtDigest, SandboxLauncher.DefaultLauncherSha256);
+        Assert.AreEqual(builtDigest, deployedDigest);
+        Assert.IsNotEmpty(pfc);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-001")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-001 Verified launcher execution")]
     public void Default_pin_selects_the_runtime_launcher_for_the_runtime_identifier()
     {
         var digest = new string('a', 64);
 
-        Assert.Equal(
+        Assert.AreEqual(
             new SandboxLauncherPin("/opt/app/runtimes/linux-musl-arm64/native/mauve-sandbox-launcher", digest),
             SandboxLauncher.ResolveDefault("linux-musl-arm64", "/opt/app/", digest));
-        Assert.Null(SandboxLauncher.ResolveDefault("linux-x64", "/opt/app/", string.Empty));
+        Assert.IsNull(SandboxLauncher.ResolveDefault("linux-x64", "/opt/app/", string.Empty));
     }
 
-    [Theory]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-001")]
-    [InlineData("linux-x64", Architecture.X64, "linux-x64")]
-    [InlineData("linux-arm64", Architecture.Arm64, "linux-arm64")]
-    [InlineData("linux-musl-x64", Architecture.X64, "linux-musl-x64")]
-    [InlineData("linux-musl-arm64", Architecture.Arm64, "linux-musl-arm64")]
-    [InlineData("ubuntu.24.04-x64", Architecture.X64, "linux-x64")]
-    [InlineData("fedora.40-arm64", Architecture.Arm64, "linux-arm64")]
-    [InlineData("alpine.3.20-x64", Architecture.X64, "linux-musl-x64")]
-    [InlineData("linux-riscv64", Architecture.RiscV64, null)]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-001 Verified launcher execution")]
+    [DataRow("linux-x64", Architecture.X64, "linux-x64")]
+    [DataRow("linux-arm64", Architecture.Arm64, "linux-arm64")]
+    [DataRow("linux-musl-x64", Architecture.X64, "linux-musl-x64")]
+    [DataRow("linux-musl-arm64", Architecture.Arm64, "linux-musl-arm64")]
+    [DataRow("ubuntu.24.04-x64", Architecture.X64, "linux-x64")]
+    [DataRow("fedora.40-arm64", Architecture.Arm64, "linux-arm64")]
+    [DataRow("alpine.3.20-x64", Architecture.X64, "linux-musl-x64")]
+    [DataRow("linux-riscv64", Architecture.RiscV64, null)]
     public void Runtime_identifier_selects_the_glibc_or_musl_launcher(string runtimeIdentifier, Architecture architecture, string? expected) =>
-        Assert.Equal(expected, SandboxLauncher.NormalizeRuntimeIdentifier(runtimeIdentifier, architecture));
+        Assert.AreEqual(expected, SandboxLauncher.NormalizeRuntimeIdentifier(runtimeIdentifier, architecture));
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-001")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-001 Verified launcher execution")]
     public void Missing_default_pin_fails_closed()
     {
-        var failure = Assert.Throws<SandboxException>(() => SandboxLauncher.RequireDefault(null));
+        var failure = Assert.ThrowsExactly<SandboxException>(() => SandboxLauncher.RequireDefault(null));
 
-        Assert.Equal(SandboxErrorCodes.DefaultLauncherUnavailable, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.DefaultLauncherUnavailable, failure.Code);
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-004")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-004 Privilege, namespaces, and identity mapping")]
     public async Task Rootless_sandbox_runs_a_workload_with_piped_output()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "echo out; echo err >&2; exit 7")
@@ -650,18 +626,18 @@ public sealed class LauncherIntegrationTests
             .WithStandardError(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         try
         {
             using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
             using var error = new StreamReader(new FileStream(sandbox.TakePipe(2), FileAccess.Read, 1));
-            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.Equal(7, status.ExitCode);
-            Assert.Equal("out\n", await output.ReadToEndAsync().ConfigureAwait(false));
-            Assert.Equal("err\n", await error.ReadToEndAsync().ConfigureAwait(false));
-            Assert.True(sandbox.ProcessId > 0);
-            Assert.Contains(sandbox.StageTimings, timing => timing.Stage == SandboxStage.Confined);
+            Assert.AreEqual(7, status.ExitCode);
+            Assert.AreEqual("out\n", await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false));
+            Assert.AreEqual("err\n", await error.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false));
+            Assert.IsGreaterThan(0, sandbox.ProcessId);
+            Assert.Contains(timing => timing.Stage == SandboxStage.Confined, sandbox.StageTimings);
         }
         finally
         {
@@ -669,9 +645,8 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-004")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-004 Privilege, namespaces, and identity mapping")]
     public async Task Rootless_sandbox_installs_subordinate_id_ranges_through_the_mapping_helpers()
     {
         var user = LibC.GetEffectiveUserId();
@@ -685,22 +660,22 @@ public sealed class LauncherIntegrationTests
             .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         try
         {
             using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
-            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
-            var maps = (await output.ReadToEndAsync().ConfigureAwait(false))
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+            var maps = (await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false))
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries)
                 .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 .ToArray();
 
-            Assert.Equal(0, status.ExitCode);
-            Assert.Equal(4, maps.Length);
-            Assert.Equal(["0", user.ToString(CultureInfo.InvariantCulture), "1"], maps[0]);
-            Assert.Equal(["1", userStart.ToString(CultureInfo.InvariantCulture), "65535"], maps[1]);
-            Assert.Equal(["0", group.ToString(CultureInfo.InvariantCulture), "1"], maps[2]);
-            Assert.Equal(["1", groupStart.ToString(CultureInfo.InvariantCulture), "65535"], maps[3]);
+            Assert.AreEqual(0, status.ExitCode);
+            Assert.HasCount(4, maps);
+            Assert.AreSequenceEqual(["0", user.ToString(CultureInfo.InvariantCulture), "1"], maps[0]);
+            Assert.AreSequenceEqual(["1", userStart.ToString(CultureInfo.InvariantCulture), "65535"], maps[1]);
+            Assert.AreSequenceEqual(["0", group.ToString(CultureInfo.InvariantCulture), "1"], maps[2]);
+            Assert.AreSequenceEqual(["1", groupStart.ToString(CultureInfo.InvariantCulture), "65535"], maps[3]);
         }
         finally
         {
@@ -708,9 +683,8 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-004")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-004 Privilege, namespaces, and identity mapping")]
     public async Task Rootless_sandbox_rejects_a_range_outside_the_subordinate_allocation()
     {
         var user = LibC.GetEffectiveUserId();
@@ -722,13 +696,13 @@ public sealed class LauncherIntegrationTests
             .WithIdentity(0, 0, allowRoot: true)
             .Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(async () =>
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(async () =>
         {
-            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
             await sandbox.DisposeAsync().ConfigureAwait(false);
         }).ConfigureAwait(false);
 
-        Assert.Equal(SandboxStage.IdMap, failure.Stage);
+        Assert.AreEqual(SandboxStage.IdMap, failure.Stage);
     }
 
     private static async Task<string> HostOwnerAsync(string path)
@@ -759,9 +733,8 @@ public sealed class LauncherIntegrationTests
         throw new InvalidOperationException($"{file} has no allocation of at least 65535 ids for {name}; the rootless lane requires one.");
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Rootless_capture_drains_both_workload_pipes_after_the_limit()
     {
         var spec = SandboxBuilderTests.Valid(
@@ -772,7 +745,7 @@ public sealed class LauncherIntegrationTests
             .WithStandardError(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         await using (sandbox.ConfigureAwait(false))
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -781,21 +754,18 @@ public sealed class LauncherIntegrationTests
                 sandbox.TakePipe(1), sandbox.TakePipe(2), 4096, timeout.Token).ConfigureAwait(false);
             var status = await sandbox.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
 
-            Assert.Equal(0, status.ExitCode);
-            Assert.True(result.Truncated);
-            Assert.Equal(4096, result.StandardOutput.Length + result.StandardError.Length);
-            Assert.Equal(
-                [.. Enumerable.Range(0, result.StandardOutput.Length).Select(index => "0123456789abcdef"u8[index % 16])],
-                result.StandardOutput.ToArray());
-            Assert.Equal(
-                [.. Enumerable.Range(0, result.StandardError.Length).Select(index => "fedcba9876543210"u8[index % 16])],
-                result.StandardError.ToArray());
+            Assert.AreEqual(0, status.ExitCode);
+            Assert.IsTrue(result.Truncated);
+            Assert.AreEqual(4096, result.StandardOutput.Length + result.StandardError.Length);
+            Assert.AreSequenceEqual(
+                [.. Enumerable.Range(0, result.StandardOutput.Length).Select(index => "0123456789abcdef"u8[index % 16])], result.StandardOutput.ToArray());
+            Assert.AreSequenceEqual(
+                [.. Enumerable.Range(0, result.StandardError.Length).Select(index => "fedcba9876543210"u8[index % 16])], result.StandardError.ToArray());
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Rootless_capture_cancels_pending_pipe_reads_and_closes_handles()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "read value || :")
@@ -804,7 +774,7 @@ public sealed class LauncherIntegrationTests
             .WithStandardError(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         await using (sandbox.ConfigureAwait(false))
         {
             using var input = sandbox.TakePipe(0);
@@ -813,21 +783,20 @@ public sealed class LauncherIntegrationTests
             using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _ = await Assert.ThrowsAsync<OperationCanceledException>(() =>
                 SandboxOutputCapture.CapturePipesAsync(output, error, 4096, cancellation.Token)
-                    .WaitAsync(TimeSpan.FromSeconds(1))).ConfigureAwait(false);
+                    .WaitAsync(TimeSpan.FromSeconds(1), TestContext.CancellationToken)).ConfigureAwait(false);
 
-            Assert.True(output.IsClosed);
-            Assert.True(error.IsClosed);
+            Assert.IsTrue(output.IsClosed);
+            Assert.IsTrue(error.IsClosed);
             input.Dispose();
             var status = await sandbox.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-            Assert.Equal(0, status.ExitCode);
+            Assert.AreEqual(0, status.ExitCode);
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Rootless_capture_rejects_a_pipe_write_handle()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "read value || :")
@@ -835,7 +804,7 @@ public sealed class LauncherIntegrationTests
             .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         await using (sandbox.ConfigureAwait(false))
         {
             using var input = sandbox.TakePipe(0);
@@ -845,16 +814,15 @@ public sealed class LauncherIntegrationTests
             _ = await Assert.ThrowsAsync<ArgumentException>(() =>
                 SandboxOutputCapture.CapturePipesAsync(input, output, 4096, timeout.Token)).ConfigureAwait(false);
 
-            Assert.True(input.IsClosed);
-            Assert.True(output.IsClosed);
+            Assert.IsTrue(input.IsClosed);
+            Assert.IsTrue(output.IsClosed);
             var status = await sandbox.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-            Assert.Equal(0, status.ExitCode);
+            Assert.AreEqual(0, status.ExitCode);
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-005")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-005 Root filesystem, mounts, and exec reachability")]
     public async Task Rootless_bind_root_applies_mount_restrictions()
     {
         var spec = SandboxBuilder.Create("/bin/sh", "/bin/sh", "-c", "awk '$5==\"/\" { print $6; exit }' /proc/self/mountinfo")
@@ -863,39 +831,37 @@ public sealed class LauncherIntegrationTests
             .WithSeccomp(SeccompPolicy.AllowAll)
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         await using (sandbox.ConfigureAwait(false))
         {
             using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
-            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
-            var options = await output.ReadToEndAsync().ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+            var options = await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.Equal(0, status.ExitCode);
+            Assert.AreEqual(0, status.ExitCode);
             Assert.Contains("ro", options, StringComparison.Ordinal);
             Assert.Contains("nosuid", options, StringComparison.Ordinal);
             Assert.Contains("nodev", options, StringComparison.Ordinal);
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-008")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-008 Lifetime, suspended start, and hooks")]
     public async Task Disposing_a_suspended_sandbox_aborts_without_exec()
     {
         var marker = Path.Combine(Path.GetTempPath(), $"mauve-sandbox-{Guid.NewGuid():N}");
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", $"touch {marker}")
             .Build();
 
-        var sandbox = await Launcher().CreateSuspendedAsync(spec).ConfigureAwait(false);
-        Assert.True(sandbox.IsSuspended);
+        var sandbox = await Launcher().CreateSuspendedAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
+        Assert.IsTrue(sandbox.IsSuspended);
         await sandbox.DisposeAsync().ConfigureAwait(false);
 
-        Assert.False(File.Exists(marker));
+        Assert.IsFalse(File.Exists(marker));
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-007")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-007 Declarative seccomp via libseccomp")]
     public async Task Seccomp_errno_rules_apply_to_the_workload()
     {
         var policy = new SeccompPolicy(SeccompAction.Allow, [new SeccompRule("mkdir", SeccompAction.Errno(1), optional: true), new SeccompRule("mkdirat", SeccompAction.Errno(1))]);
@@ -904,12 +870,12 @@ public sealed class LauncherIntegrationTests
             .AddMount(SandboxMount.Tmpfs("/tmp", 1 << 20))
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         try
         {
-            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.NotEqual(0, status.ExitCode);
+            Assert.AreNotEqual(0, status.ExitCode);
         }
         finally
         {
@@ -917,9 +883,8 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-010")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-010 Structured telemetry")]
     public async Task Seccomp_kill_rules_are_reported_as_seccomp_exits()
     {
         var outcomes = new System.Collections.Concurrent.ConcurrentBag<string>();
@@ -951,12 +916,12 @@ public sealed class LauncherIntegrationTests
             .AddMount(SandboxMount.Tmpfs("/tmp", 1 << 20))
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         try
         {
-            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.Equal(31, status.Signal);
+            Assert.AreEqual(31, status.Signal);
             Assert.Contains("seccomp", outcomes);
         }
         finally
@@ -965,9 +930,8 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-018")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-018 File-operation mode")]
     public async Task Rootless_file_operations_apply_bounded_batch()
     {
         var root = Path.Combine("artifacts", "sandbox-tests", Guid.NewGuid().ToString("N"));
@@ -975,8 +939,8 @@ public sealed class LauncherIntegrationTests
         var remove = Path.Combine(root, "remove-me");
         _ = Directory.CreateDirectory(source);
         _ = Directory.CreateDirectory(remove);
-        await File.WriteAllTextAsync(Path.Combine(source, "file"), "content").ConfigureAwait(false);
-        Assert.Equal(0, LibC.Link(Path.Combine(source, "file"), Path.Combine(source, "hard")));
+        await File.WriteAllTextAsync(Path.Combine(source, "file"), "content", TestContext.CancellationToken).ConfigureAwait(false);
+        Assert.AreEqual(0, LibC.Link(Path.Combine(source, "file"), Path.Combine(source, "hard")));
         _ = File.CreateSymbolicLink(Path.Combine(source, "link"), "file");
         using var directory = OpenDirectory(root);
         var builder = SandboxFileOperationBatch.Create().WithPrivilege(SandboxPrivilege.Rootless);
@@ -993,17 +957,17 @@ public sealed class LauncherIntegrationTests
 
         try
         {
-            var result = await Launcher().RunFileOperationsAsync(batch).ConfigureAwait(false);
+            var result = await Launcher().RunFileOperationsAsync(batch, TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.Equal(5, result.CompletedOperations);
-            Assert.True(File.Exists(Path.Combine(root, "clone", "file")));
-            Assert.Equal("file", File.ResolveLinkTarget(Path.Combine(root, "clone", "link"), returnFinalTarget: false)!.Name);
-            Assert.False(Directory.Exists(remove));
+            Assert.AreEqual(5, result.CompletedOperations);
+            Assert.IsTrue(File.Exists(Path.Combine(root, "clone", "file")));
+            Assert.AreEqual("file", File.ResolveLinkTarget(Path.Combine(root, "clone", "link"), returnFinalTarget: false)!.Name);
+            Assert.IsFalse(Directory.Exists(remove));
             unsafe
             {
                 var value = stackalloc byte[1];
-                Assert.Equal(1, (int)LibC.GetExtendedAttribute(Path.Combine(source, "file"), "user.test", value, 1));
-                Assert.Equal(42, value[0]);
+                Assert.AreEqual(1, (int)LibC.GetExtendedAttribute(Path.Combine(source, "file"), "user.test", value, 1));
+                Assert.AreEqual(42, value[0]);
             }
         }
         finally
@@ -1012,9 +976,8 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-018")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-018 File-operation mode")]
     public async Task Rootless_file_operations_assign_mapped_subordinate_owners()
     {
         var user = LibC.GetEffectiveUserId();
@@ -1023,7 +986,7 @@ public sealed class LauncherIntegrationTests
         var (groupStart, _) = SubordinateRange("/etc/subgid", user);
         var root = Path.Combine("artifacts", "sandbox-tests", Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(root);
-        await File.WriteAllTextAsync(Path.Combine(root, "file"), "content").ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(root, "file"), "content", TestContext.CancellationToken).ConfigureAwait(false);
         using var directory = OpenDirectory(root);
         var builder = SandboxFileOperationBatch.Create().WithPrivilege(SandboxPrivilege.Rootless);
         var directoryIndex = builder.AddDirectory(directory);
@@ -1035,10 +998,10 @@ public sealed class LauncherIntegrationTests
 
         try
         {
-            var result = await Launcher().RunFileOperationsAsync(batch).ConfigureAwait(false);
+            var result = await Launcher().RunFileOperationsAsync(batch, TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.Equal(1, result.CompletedOperations);
-            Assert.Equal(
+            Assert.AreEqual(1, result.CompletedOperations);
+            Assert.AreEqual(
                 string.Create(CultureInfo.InvariantCulture, $"{userStart + 1233}:{groupStart + 4320}"),
                 await HostOwnerAsync(Path.Combine(root, "file")).ConfigureAwait(false));
         }
@@ -1048,9 +1011,8 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-017")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-017 Generic filesystem mounts")]
     public async Task Rootless_overlay_root_mount_runs_a_workload()
     {
         var root = Path.Combine("artifacts", "sandbox-overlay", Guid.NewGuid().ToString("N"));
@@ -1080,14 +1042,14 @@ public sealed class LauncherIntegrationTests
 
         try
         {
-            var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+            var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
             await using (sandbox.ConfigureAwait(false))
             {
                 using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
-                var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+                var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-                Assert.Equal(0, status.ExitCode);
-                Assert.Equal("ok\n", await output.ReadToEndAsync().ConfigureAwait(false));
+                Assert.AreEqual(0, status.ExitCode);
+                Assert.AreEqual("ok\n", await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false));
             }
         }
         finally
@@ -1096,14 +1058,13 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-018")]
+    [TestMethod(Requires = SandboxTestLane.Privileged)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-018 File-operation mode")]
     public async Task Privileged_file_operations_create_device_and_chown()
     {
         var root = Path.Combine("artifacts", "sandbox-privileged-file-ops", Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(root);
-        await File.WriteAllTextAsync(Path.Combine(root, "owned"), "content").ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(root, "owned"), "content", TestContext.CancellationToken).ConfigureAwait(false);
         using var directory = OpenDirectory(root);
         var builder = SandboxFileOperationBatch.Create().WithPrivilege(SandboxPrivilege.Root);
         var directoryIndex = builder.AddDirectory(directory);
@@ -1116,10 +1077,10 @@ public sealed class LauncherIntegrationTests
 
         try
         {
-            var result = await Launcher().RunFileOperationsAsync(batch).ConfigureAwait(false);
+            var result = await Launcher().RunFileOperationsAsync(batch, TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.Equal(2, result.CompletedOperations);
-            Assert.True(File.Exists(Path.Combine(root, "whiteout")));
+            Assert.AreEqual(2, result.CompletedOperations);
+            Assert.IsTrue(File.Exists(Path.Combine(root, "whiteout")));
         }
         finally
         {
@@ -1181,4 +1142,6 @@ public sealed class LauncherIntegrationTests
             _ = LibC.ChangeMode(entry, 0x1C0);
         }
     }
+
+    public TestContext TestContext { get; set; } = null!;
 }

@@ -38,7 +38,7 @@ The release workflow requires a matching dated changelog section, an annotated
 tag on `main`, builds the launchers on glibc x64 and arm64 runners and the musl
 launchers with the pinned cross toolchains, packs once, verifies the package
 layout with `scripts/verify-packages.sh`, stages it through Trusted
-Publishing after approval, attests it and drafts a GitHub release.
+Publishing after approval, attests it, publishes the GitHub release and dispatches the documentation publish.
 
 ## Documentation
 

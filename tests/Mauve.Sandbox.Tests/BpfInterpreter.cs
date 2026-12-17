@@ -20,22 +20,25 @@ internal static class BpfInterpreter
         var pc = 0;
         while (true)
         {
-            Assert.InRange(pc, 0, program.Length - 1);
+            Assert.IsGreaterThanOrEqualTo(0, pc);
+            Assert.IsLessThanOrEqualTo(program.Length - 1, pc);
             var instruction = program[pc++];
             var destination = instruction.Destination;
             switch (instruction.Code)
             {
                 case BpfOpcode.LoadWord:
-                    Assert.Equal(ContextRegister, instruction.Source);
-                    Assert.InRange(instruction.Offset, 0, context.Length - 4);
-                    Assert.Equal(0, instruction.Offset % 4);
+                    Assert.AreEqual(ContextRegister, instruction.Source);
+                    Assert.IsGreaterThanOrEqualTo(0, instruction.Offset);
+                    Assert.IsLessThanOrEqualTo(context.Length - 4, instruction.Offset);
+                    Assert.AreEqual(0, instruction.Offset % 4);
                     Set(destination, BinaryPrimitives.ReadUInt32LittleEndian(context[instruction.Offset..]));
                     break;
                 case BpfOpcode.And32Immediate:
                     Set(destination, (uint)Get(destination) & unchecked((uint)instruction.Immediate));
                     break;
                 case BpfOpcode.RightShift32Immediate:
-                    Assert.InRange(instruction.Immediate, 0, 31);
+                    Assert.IsGreaterThanOrEqualTo(0, instruction.Immediate);
+                    Assert.IsLessThanOrEqualTo(31, instruction.Immediate);
                     Set(destination, (uint)Get(destination) >> instruction.Immediate);
                     break;
                 case BpfOpcode.Move32Register:
@@ -83,13 +86,13 @@ internal static class BpfInterpreter
 
         ulong Get(byte register)
         {
-            Assert.True(register < registers.Length && initialized[register], $"r{register} is read before it is written");
+            Assert.IsTrue(register < registers.Length && initialized[register], $"r{register} is read before it is written");
             return registers[register];
         }
 
         void Set(byte register, ulong value)
         {
-            Assert.True(register < 10, $"r{register} is not writable");
+            Assert.IsLessThan(10, register, $"r{register} is not writable");
             registers[register] = value;
             initialized[register] = true;
         }
@@ -97,8 +100,9 @@ internal static class BpfInterpreter
 
     private static int Target(int pc, short offset, int length)
     {
-        Assert.True(offset >= 0, "backward jumps are rejected");
-        Assert.InRange(pc + offset, 0, length - 1);
+        Assert.IsGreaterThanOrEqualTo(0, offset, "backward jumps are rejected");
+        Assert.IsGreaterThanOrEqualTo(0, pc + offset);
+        Assert.IsLessThanOrEqualTo(length - 1, pc + offset);
         return pc + offset;
     }
 }

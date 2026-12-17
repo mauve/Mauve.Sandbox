@@ -516,9 +516,9 @@ them. The privileged lane runs with
 `MAUVE_SANDBOX_PRIVILEGED_TESTS=1` as root on a writable cgroup v2 hierarchy and
 covers managed cgroups, privileged file-operation device nodes, and kernel enforcement of the eBPF programs
 (`CgroupTests`). Gated tests declare their lane with
-`[Fact(Requires = SandboxTestLane.X)]`. When the lane's environment
+`[TestMethod(Requires = SandboxTestLane.X)]`. When the lane's environment
 variable, effective UID, Landlock ABI, or `/bin/bash` requirement is not met,
-xUnit reports the test as **skipped** with the reason in the test log, so a
+MSTest reports the test as **skipped** with the reason in the test log, so a
 skipped lane is never counted as a pass. `PerformanceTests` records spec
 serialization and eBPF generation allocations, plus rootless start-to-exit
 latency, against `tests/Mauve.Sandbox.Tests/performance-baseline.json` and

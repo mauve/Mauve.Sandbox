@@ -4,14 +4,14 @@ using System.Runtime.Versioning;
 namespace Mauve.Sandbox.Tests;
 
 [SupportedOSPlatform("linux")]
+[TestClass]
 public sealed class MappedUserNamespaceHelperTests
 {
-    [Theory]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-004")]
-    [InlineData("12345:200000:65536", true)]
-    [InlineData("fixture:200000:65536", true)]
-    [InlineData("54321:200000:65536", false)]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-004 Privilege, namespaces, and identity mapping")]
+    [DataRow("12345:200000:65536", true)]
+    [DataRow("fixture:200000:65536", true)]
+    [DataRow("54321:200000:65536", false)]
     public async Task Numeric_subordinate_group_owner_is_the_account_uid(string subgid, bool accepted)
     {
         var root = Path.Combine(Path.GetTempPath(), "mauve-userns-test-" + Guid.NewGuid().ToString("N"));
@@ -25,8 +25,8 @@ public sealed class MappedUserNamespaceHelperTests
             File.Copy(
                 Path.Combine(AppContext.BaseDirectory, "run-in-mapped-userns.sh"),
                 Path.Combine(scriptDirectory, "run-in-mapped-userns.sh"));
-            await File.WriteAllTextAsync(Path.Combine(root, "subuid"), "12345:100000:65536\n").ConfigureAwait(false);
-            await File.WriteAllTextAsync(Path.Combine(root, "subgid"), subgid + "\n").ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(root, "subuid"), "12345:100000:65536\n", TestContext.CancellationToken).ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(root, "subgid"), subgid + "\n", TestContext.CancellationToken).ConfigureAwait(false);
             await WriteCommandAsync(commands, "id", """
                 #!/bin/sh
                 case "$1" in
@@ -77,13 +77,13 @@ public sealed class MappedUserNamespaceHelperTests
                 if (!process.HasExited)
                 {
                     process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync().ConfigureAwait(false);
+                    await process.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
                 }
             }
 
-            var error = await process.StandardError.ReadToEndAsync().ConfigureAwait(false);
-            Assert.Equal(accepted ? 42 : 69, process.ExitCode);
-            Assert.Equal(accepted, File.Exists(Path.Combine(root, "mapping-reached")));
+            var error = await process.StandardError.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false);
+            Assert.AreEqual(accepted ? 42 : 69, process.ExitCode);
+            Assert.AreEqual(accepted, File.Exists(Path.Combine(root, "mapping-reached")));
             if (!accepted)
             {
                 Assert.Contains("[MS-SANDBOX-0105]", error, StringComparison.Ordinal);
@@ -102,4 +102,6 @@ public sealed class MappedUserNamespaceHelperTests
         await File.WriteAllTextAsync(path, content).ConfigureAwait(false);
         File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
+
+    public TestContext TestContext { get; set; } = null!;
 }

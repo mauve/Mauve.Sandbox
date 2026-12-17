@@ -10,15 +10,15 @@ namespace Mauve.Sandbox.Tests;
 /// Landlock policy validation and wire encoding always run. Enforcement scenarios need unprivileged user
 /// namespaces and are reported as skipped unless <c>MAUVE_SANDBOX_ROOTLESS_TESTS=1</c> is set.
 /// </summary>
+[TestClass]
 public sealed class LandlockTests
 {
     private static readonly string LauncherPath = typeof(LandlockTests).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "SandboxLauncherPath").Value!;
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-014")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-014 Landlock filesystem, port, and scope rules")]
     public void Rules_must_grant_only_handled_rights()
     {
         _ = Assert.Throws<ArgumentException>(() => LandlockPolicy.Create(
@@ -41,21 +41,19 @@ public sealed class LandlockTests
             paths: Enumerable.Range(0, 65).Select(index => new LandlockPathRule($"/p{index}", LandlockFileSystemAccess.WriteFile))));
     }
 
-    [Theory]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-014")]
-    [InlineData(LandlockFileSystemAccess.AbiVersion1, LandlockNetworkAccess.None, LandlockScopes.None, 1)]
-    [InlineData(LandlockFileSystemAccess.Refer, LandlockNetworkAccess.None, LandlockScopes.None, 2)]
-    [InlineData(LandlockFileSystemAccess.Truncate, LandlockNetworkAccess.None, LandlockScopes.None, 3)]
-    [InlineData(LandlockFileSystemAccess.None, LandlockNetworkAccess.ConnectTcp, LandlockScopes.None, 4)]
-    [InlineData(LandlockFileSystemAccess.IoctlDevice, LandlockNetworkAccess.None, LandlockScopes.None, 5)]
-    [InlineData(LandlockFileSystemAccess.Execute, LandlockNetworkAccess.None, LandlockScopes.Signal, 6)]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-014 Landlock filesystem, port, and scope rules")]
+    [DataRow(LandlockFileSystemAccess.AbiVersion1, LandlockNetworkAccess.None, LandlockScopes.None, 1)]
+    [DataRow(LandlockFileSystemAccess.Refer, LandlockNetworkAccess.None, LandlockScopes.None, 2)]
+    [DataRow(LandlockFileSystemAccess.Truncate, LandlockNetworkAccess.None, LandlockScopes.None, 3)]
+    [DataRow(LandlockFileSystemAccess.None, LandlockNetworkAccess.ConnectTcp, LandlockScopes.None, 4)]
+    [DataRow(LandlockFileSystemAccess.IoctlDevice, LandlockNetworkAccess.None, LandlockScopes.None, 5)]
+    [DataRow(LandlockFileSystemAccess.Execute, LandlockNetworkAccess.None, LandlockScopes.Signal, 6)]
     public void Required_abi_tracks_the_newest_handled_right(
-        LandlockFileSystemAccess fileSystem, LandlockNetworkAccess network, LandlockScopes scopes, int expected) => Assert.Equal(expected, LandlockPolicy.Create(fileSystem, network, scopes).RequiredAbiVersion);
+        LandlockFileSystemAccess fileSystem, LandlockNetworkAccess network, LandlockScopes scopes, int expected) => Assert.AreEqual(expected, LandlockPolicy.Create(fileSystem, network, scopes).RequiredAbiVersion);
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-014")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-014 Landlock filesystem, port, and scope rules")]
     public void Landlock_records_carry_the_kernel_bits()
     {
         var policy = LandlockPolicy.Create(
@@ -71,21 +69,20 @@ public sealed class LandlockTests
         var paths = records.Where(record => record.Tag == (ushort)SpecTag.LandlockPath).Select(record => record.Payload).ToArray();
         var port = SpecRecords.Single(records, (ushort)SpecTag.LandlockPort);
 
-        Assert.Equal(0xfUL, SpecRecords.U64(header, 0));
-        Assert.Equal(2UL, SpecRecords.U64(header, 8));
-        Assert.Equal(2UL, SpecRecords.U64(header, 16));
-        Assert.Equal(2, paths.Length);
-        Assert.Equal(0xdUL, SpecRecords.U64(paths[0], 0));
-        Assert.Equal(0U, SpecRecords.U32(paths[0], 8));
-        Assert.Equal("/usr", SpecRecords.Text(paths[0], 16));
-        Assert.Equal(LauncherProtocol.LandlockPathOptional, SpecRecords.U32(paths[1], 8));
-        Assert.Equal(2UL, SpecRecords.U64(port, 0));
-        Assert.Equal(443UL, SpecRecords.U64(port, 8));
+        Assert.AreEqual(0xfUL, SpecRecords.U64(header, 0));
+        Assert.AreEqual(2UL, SpecRecords.U64(header, 8));
+        Assert.AreEqual(2UL, SpecRecords.U64(header, 16));
+        Assert.HasCount(2, paths);
+        Assert.AreEqual(0xdUL, SpecRecords.U64(paths[0], 0));
+        Assert.AreEqual(0U, SpecRecords.U32(paths[0], 8));
+        Assert.AreEqual("/usr", SpecRecords.Text(paths[0], 16));
+        Assert.AreEqual(LauncherProtocol.LandlockPathOptional, SpecRecords.U32(paths[1], 8));
+        Assert.AreEqual(2UL, SpecRecords.U64(port, 0));
+        Assert.AreEqual(443UL, SpecRecords.U64(port, 8));
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-014")]
+    [TestMethod(Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-014 Landlock filesystem, port, and scope rules")]
     public async Task Landlock_restricts_writes_to_granted_paths()
     {
         var policy = LandlockPolicy.Create(
@@ -101,13 +98,13 @@ public sealed class LandlockTests
             .WithLandlock(policy)
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         try
         {
-            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.Equal(0, status.ExitCode);
-            Assert.Contains(sandbox.StageTimings, timing => timing.Stage == SandboxStage.Landlock);
+            Assert.AreEqual(0, status.ExitCode);
+            Assert.Contains(timing => timing.Stage == SandboxStage.Landlock, sandbox.StageTimings);
         }
         finally
         {
@@ -115,9 +112,8 @@ public sealed class LandlockTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-014")]
+    [TestMethod(Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-014 Landlock filesystem, port, and scope rules")]
     public async Task Missing_required_landlock_paths_fail_the_launch()
     {
         var policy = LandlockPolicy.Create(
@@ -125,14 +121,13 @@ public sealed class LandlockTests
             paths: [new LandlockPathRule("/does-not-exist", LandlockFileSystemAccess.WriteFile)]);
         var spec = SandboxBuilderTests.Valid().WithLandlock(policy).Build();
 
-        var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Equal(SandboxStage.Landlock, failure.Stage);
+        Assert.AreEqual(SandboxStage.Landlock, failure.Stage);
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock | SandboxTestLane.Bash)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-014")]
+    [TestMethod(Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock | SandboxTestLane.Bash)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-014 Landlock filesystem, port, and scope rules")]
     public async Task Network_rules_fail_closed_or_deny_unlisted_ports()
     {
         var policy = LandlockPolicy.Create(
@@ -146,21 +141,21 @@ public sealed class LandlockTests
 
         if (LandlockPolicy.QueryAbiVersion() < 4)
         {
-            var failure = await Assert.ThrowsAsync<SandboxException>(() => Launcher().StartAsync(spec)).ConfigureAwait(false);
+            var failure = await Assert.ThrowsExactlyAsync<SandboxException>(() => Launcher().StartAsync(spec, TestContext.CancellationToken)).ConfigureAwait(false);
 
-            Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
-            Assert.Equal(SandboxStage.Landlock, failure.Stage);
+            Assert.AreEqual(SandboxErrorCodes.Unsupported, failure.Code);
+            Assert.AreEqual(SandboxStage.Landlock, failure.Stage);
             return;
         }
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         try
         {
             using var error = new StreamReader(new FileStream(sandbox.TakePipe(2), FileAccess.Read, 1));
-            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.NotEqual(0, status.ExitCode);
-            Assert.Contains("Permission denied", await error.ReadToEndAsync().ConfigureAwait(false), StringComparison.Ordinal);
+            Assert.AreNotEqual(0, status.ExitCode);
+            Assert.Contains("Permission denied", await error.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false), StringComparison.Ordinal);
         }
         finally
         {
@@ -173,4 +168,6 @@ public sealed class LandlockTests
         using var stream = File.OpenRead(LauncherPath);
         return new SandboxLauncher(LauncherPath, SHA256.HashData(stream));
     }
+
+    public TestContext TestContext { get; set; } = null!;
 }

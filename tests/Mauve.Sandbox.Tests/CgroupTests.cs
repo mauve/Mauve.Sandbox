@@ -10,6 +10,7 @@ namespace Mauve.Sandbox.Tests;
 /// enforcement need root and a writable cgroup v2 hierarchy, and are reported
 /// as skipped unless <c>MAUVE_SANDBOX_PRIVILEGED_TESTS=1</c> is set as uid 0.
 /// </summary>
+[TestClass]
 public sealed class CgroupTests
 {
     private const string PrivilegedParent = "/sys/fs/cgroup/mauve-sandbox-tests";
@@ -18,9 +19,8 @@ public sealed class CgroupTests
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "SandboxLauncherPath").Value!;
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-013")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-013 Library-managed cgroups and resource accounting")]
     public void Limit_writes_are_verified_against_page_rounded_values()
     {
         var writes = SandboxCgroup.LimitWrites(
@@ -34,59 +34,55 @@ public sealed class CgroupTests
             },
             4096).ToArray();
 
-        Assert.Equal(
+        Assert.AreSequenceEqual(
             [
                 ("memory.max", "67108964", "67108864"),
                 ("memory.swap.max", "0", "0"),
                 ("cpu.weight", "50", "50"),
                 ("cpu.max", "50000 100000", "50000 100000"),
                 ("pids.max", "128", "128"),
-            ],
-            writes);
-        Assert.Equal(["memory", "cpu", "pids"], SandboxCgroup.RequiredControllers(new SandboxCgroupLimits
+            ], writes);
+        Assert.AreSequenceEqual(["memory", "cpu", "pids"], SandboxCgroup.RequiredControllers(new SandboxCgroupLimits
         {
             MemoryMaxBytes = 1,
             CpuWeight = 1,
             PidsMax = 1,
         }));
-        Assert.Empty(SandboxCgroup.RequiredControllers(new SandboxCgroupLimits()));
+        Assert.IsEmpty(SandboxCgroup.RequiredControllers(new SandboxCgroupLimits()));
     }
 
-    [Theory]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-013")]
-    [InlineData("")]
-    [InlineData(".hidden")]
-    [InlineData("a/b")]
-    [InlineData("..")]
-    [InlineData("name with space")]
-    public void Invalid_cgroup_names_are_rejected(string name) => Assert.ThrowsAny<ArgumentException>(() => SandboxCgroup.ValidateName(name));
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-013 Library-managed cgroups and resource accounting")]
+    [DataRow("")]
+    [DataRow(".hidden")]
+    [DataRow("a/b")]
+    [DataRow("..")]
+    [DataRow("name with space")]
+    public void Invalid_cgroup_names_are_rejected(string name) => Assert.Throws<ArgumentException>(() => SandboxCgroup.ValidateName(name));
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-013")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-013 Library-managed cgroups and resource accounting")]
     public void Invalid_limits_and_options_are_rejected()
     {
-        _ = Assert.ThrowsAny<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits { MemoryMaxBytes = 0 }));
-        _ = Assert.ThrowsAny<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits { CpuWeight = 10001 }));
-        _ = Assert.ThrowsAny<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits { PidsMax = -1 }));
-        _ = Assert.ThrowsAny<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits { CpuPeriod = TimeSpan.FromMilliseconds(100) }));
-        _ = Assert.ThrowsAny<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits
+        _ = Assert.Throws<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits { MemoryMaxBytes = 0 }));
+        _ = Assert.Throws<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits { CpuWeight = 10001 }));
+        _ = Assert.Throws<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits { PidsMax = -1 }));
+        _ = Assert.Throws<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits { CpuPeriod = TimeSpan.FromMilliseconds(100) }));
+        _ = Assert.Throws<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits
         {
             CpuQuota = TimeSpan.FromMilliseconds(10),
             CpuPeriod = TimeSpan.FromSeconds(2),
         }));
-        _ = Assert.ThrowsAny<ArgumentException>(() => SandboxBuilderTests.Valid().WithManagedCgroup(new SandboxCgroupOptions { ParentDirectory = "relative" }));
-        _ = Assert.ThrowsAny<ArgumentException>(() => SandboxBuilderTests.Valid().WithManagedCgroup(new SandboxCgroupOptions
+        _ = Assert.Throws<ArgumentException>(() => SandboxBuilderTests.Valid().WithManagedCgroup(new SandboxCgroupOptions { ParentDirectory = "relative" }));
+        _ = Assert.Throws<ArgumentException>(() => SandboxBuilderTests.Valid().WithManagedCgroup(new SandboxCgroupOptions
         {
             ParentDirectory = "/sys/fs/cgroup",
             DrainTimeout = TimeSpan.Zero,
         }));
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-013")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-013 Library-managed cgroups and resource accounting")]
     public void Managed_cgroups_exclude_caller_cgroups()
     {
         using var directory = new SafeFileHandle(3, ownsHandle: false);
@@ -94,14 +90,13 @@ public sealed class CgroupTests
             .WithCgroup(directory)
             .WithManagedCgroup(new SandboxCgroupOptions { ParentDirectory = "/sys/fs/cgroup" });
 
-        var failure = Assert.Throws<SandboxException>(builder.Build);
+        var failure = Assert.ThrowsExactly<SandboxException>(builder.Build);
 
-        Assert.Equal(SandboxErrorCodes.SpecRejected, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.SpecRejected, failure.Code);
     }
 
-    [Fact(Requires = SandboxTestLane.NonRoot)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-015")]
+    [TestMethod(Requires = SandboxTestLane.NonRoot)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-015 cgroup eBPF device allowlist")]
     public void Rootless_sandboxes_cannot_request_ebpf_policies()
     {
         var builder = SandboxBuilderTests.Valid()
@@ -112,14 +107,13 @@ public sealed class CgroupTests
                 Devices = SandboxDevicePolicy.StandardCharacterDevices,
             });
 
-        var failure = Assert.Throws<SandboxException>(builder.Build);
+        var failure = Assert.ThrowsExactly<SandboxException>(builder.Build);
 
-        Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
+        Assert.AreEqual(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-013")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-013 Library-managed cgroups and resource accounting")]
     public void Usage_is_read_from_cgroup_accounting_files()
     {
         var directory = Directory.CreateTempSubdirectory("mauve-sandbox-usage-");
@@ -134,13 +128,13 @@ public sealed class CgroupTests
 
             var usage = SandboxCgroupUsage.Read(directory.FullName);
 
-            Assert.Equal(1048576, usage.MemoryPeakBytes);
-            Assert.Equal(3, usage.PidsPeak);
-            Assert.Equal(TimeSpan.FromMicroseconds(1500), usage.CpuUsage);
-            Assert.Equal(TimeSpan.FromMicroseconds(1000), usage.CpuUser);
-            Assert.Equal(TimeSpan.FromMicroseconds(500), usage.CpuSystem);
-            Assert.Equal(1, usage.OomKills);
-            Assert.Equal(new SandboxCgroupUsage(null, null, null, null, null, null), SandboxCgroupUsage.Read(Path.Combine(directory.FullName, "missing")));
+            Assert.AreEqual(1048576, usage.MemoryPeakBytes);
+            Assert.AreEqual(3, usage.PidsPeak);
+            Assert.AreEqual(TimeSpan.FromMicroseconds(1500), usage.CpuUsage);
+            Assert.AreEqual(TimeSpan.FromMicroseconds(1000), usage.CpuUser);
+            Assert.AreEqual(TimeSpan.FromMicroseconds(500), usage.CpuSystem);
+            Assert.AreEqual(1, usage.OomKills);
+            Assert.AreEqual(new SandboxCgroupUsage(null, null, null, null, null, null), SandboxCgroupUsage.Read(Path.Combine(directory.FullName, "missing")));
         }
         finally
         {
@@ -148,9 +142,8 @@ public sealed class CgroupTests
         }
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-013")]
+    [TestMethod(Requires = SandboxTestLane.Privileged)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-013 Library-managed cgroups and resource accounting")]
     public async Task Privileged_managed_cgroup_applies_limits_reports_usage_and_is_removed()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "cat /proc/self/cgroup; head -c 4194304 /dev/zero | tail -c 1 >/dev/null")
@@ -171,56 +164,54 @@ public sealed class CgroupTests
         listener.SetMeasurementEventCallback<double>((instrument, value, _, _) => recorded.Add($"{instrument.Name}:{value > 0}"));
         listener.Start();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         string path;
         try
         {
             path = sandbox.Cgroup!.Path;
-            Assert.Equal("67108864", (await File.ReadAllTextAsync(Path.Combine(path, "memory.max")).ConfigureAwait(false)).Trim());
-            Assert.Equal("50", (await File.ReadAllTextAsync(Path.Combine(path, "cpu.weight")).ConfigureAwait(false)).Trim());
-            Assert.Equal("32", (await File.ReadAllTextAsync(Path.Combine(path, "pids.max")).ConfigureAwait(false)).Trim());
+            Assert.AreEqual("67108864", (await File.ReadAllTextAsync(Path.Combine(path, "memory.max"), TestContext.CancellationToken).ConfigureAwait(false)).Trim());
+            Assert.AreEqual("50", (await File.ReadAllTextAsync(Path.Combine(path, "cpu.weight"), TestContext.CancellationToken).ConfigureAwait(false)).Trim());
+            Assert.AreEqual("32", (await File.ReadAllTextAsync(Path.Combine(path, "pids.max"), TestContext.CancellationToken).ConfigureAwait(false)).Trim());
             using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
-            var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
 
-            Assert.Equal(0, status.ExitCode);
-            Assert.NotNull(status.CgroupUsage);
-            Assert.True(status.CgroupUsage.MemoryPeakBytes > 0);
-            Assert.True(status.CgroupUsage.CpuUsage > TimeSpan.Zero);
-            Assert.True(status.CgroupUsage.PidsPeak >= 1);
+            Assert.AreEqual(0, status.ExitCode);
+            Assert.IsNotNull(status.CgroupUsage);
+            Assert.IsTrue(status.CgroupUsage.MemoryPeakBytes > 0);
+            Assert.IsTrue(status.CgroupUsage.CpuUsage > TimeSpan.Zero);
+            Assert.IsTrue(status.CgroupUsage.PidsPeak >= 1);
             Assert.Contains("mauve.sandbox.cgroup.memory.peak:True", recorded);
             Assert.Contains("mauve.sandbox.cgroup.cpu.time:True", recorded);
             // The workload is in its own cgroup namespace rooted at the managed cgroup.
-            Assert.Equal("0::/\n", await output.ReadToEndAsync().ConfigureAwait(false));
+            Assert.AreEqual("0::/\n", await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false));
         }
         finally
         {
             await sandbox.DisposeAsync().ConfigureAwait(false);
         }
 
-        Assert.False(Directory.Exists(path));
+        Assert.IsFalse(Directory.Exists(path));
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-013")]
+    [TestMethod(Requires = SandboxTestLane.Privileged)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-013 Library-managed cgroups and resource accounting")]
     public async Task Privileged_dispose_kills_and_drains_running_workloads()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "sleep 300 & sleep 300")
             .WithManagedCgroup(Options(new SandboxCgroupLimits()))
             .Build();
 
-        var sandbox = await Launcher().StartAsync(spec).ConfigureAwait(false);
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
         var path = sandbox.Cgroup!.Path;
-        Assert.True(sandbox.Cgroup.IsPopulated());
+        Assert.IsTrue(sandbox.Cgroup.IsPopulated());
 
         await sandbox.DisposeAsync().ConfigureAwait(false);
 
-        Assert.False(Directory.Exists(path));
+        Assert.IsFalse(Directory.Exists(path));
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-015")]
+    [TestMethod(Requires = SandboxTestLane.Privileged)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-015 cgroup eBPF device allowlist")]
     public async Task Privileged_device_policy_denies_unlisted_devices()
     {
         var policy = SandboxDevicePolicy.Allow([new SandboxDeviceRule(SandboxDeviceType.Character, 1, 3, SandboxDeviceAccess.ReadWrite)]);
@@ -234,9 +225,8 @@ public sealed class CgroupTests
         Assert.Contains("Operation not permitted", output, StringComparison.Ordinal);
     }
 
-    [Fact(Requires = SandboxTestLane.Privileged | SandboxTestLane.Bash)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-016")]
+    [TestMethod(Requires = SandboxTestLane.Privileged | SandboxTestLane.Bash)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-016 cgroup eBPF egress policy")]
     public async Task Privileged_egress_policy_denies_matching_connects_with_eperm()
     {
         var policy = SandboxEgressPolicy.Create(
@@ -250,7 +240,7 @@ public sealed class CgroupTests
         var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Where(static line => line.Contains("/dev/tcp/", StringComparison.Ordinal))
             .ToArray();
-        Assert.True(lines.Length == 3, output);
+        Assert.HasCount(3, lines, output);
         Assert.Contains("Operation not permitted", lines[0], StringComparison.Ordinal);
         Assert.Contains("Connection refused", lines[1], StringComparison.Ordinal);
         Assert.Contains("Operation not permitted", lines[2], StringComparison.Ordinal);
@@ -298,4 +288,6 @@ public sealed class CgroupTests
         using var stream = File.OpenRead(LauncherPath);
         return new SandboxLauncher(LauncherPath, SHA256.HashData(stream));
     }
+
+    public TestContext TestContext { get; set; } = null!;
 }

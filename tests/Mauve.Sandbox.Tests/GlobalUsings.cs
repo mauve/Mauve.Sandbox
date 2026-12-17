@@ -1,2 +1,3 @@
-global using FactAttribute = Mauve.Sandbox.TestSupport.FactAttribute;
-global using TheoryAttribute = Mauve.Sandbox.TestSupport.TheoryAttribute;
+global using Mauve.Governance.Testing.MSTest;
+global using Microsoft.VisualStudio.TestTools.UnitTesting;
+global using TestMethodAttribute = Mauve.Sandbox.TestSupport.TestMethodAttribute;
