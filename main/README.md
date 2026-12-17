@@ -11,7 +11,7 @@ Landlock, cgroups v2 and eBPF. It needs no container engine.
 - Feature overview: [FEATURES.md](FEATURES.md)
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - Diagnostic codes: [docs/ERROR_CODES.md](docs/ERROR_CODES.md)
-- Requirements: [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/86987c7e1f0eb56989696c219416863618d42322/docs/Requirements/FEAT-20-Mauve-Sandbox.md)
+- Requirements: [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/Requirements/FEAT-20-Mauve-Sandbox.md)
 
 ## Install
 
@@ -42,7 +42,7 @@ await using var sandbox = await launcher.StartAsync(spec);
 var status = await sandbox.WaitForExitAsync();
 ```
 
-The [package README](https://github.com/mauve/Mauve.Sandbox/blob/86987c7e1f0eb56989696c219416863618d42322/src/Mauve.Sandbox/README.md) covers seccomp, Landlock,
+The [package README](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/src/Mauve.Sandbox/README.md) covers seccomp, Landlock,
 managed cgroups, descriptors, file operations, launcher pinning and rootless
 identity maps in depth.
 
@@ -57,11 +57,11 @@ dotnet test Mauve.Sandbox.slnx -c Release --no-build
 ```
 
 Rootless, privileged and QEMU lanes are environment-gated and reported as
-skipped when unavailable; see [docs/validation-targets.md](https://github.com/mauve/Mauve.Sandbox/blob/86987c7e1f0eb56989696c219416863618d42322/docs/validation-targets.md)
-and [docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/86987c7e1f0eb56989696c219416863618d42322/docs/validation-gaps.md). Contributions: see
-[CONTRIBUTING.md](https://github.com/mauve/Mauve.Sandbox/blob/86987c7e1f0eb56989696c219416863618d42322/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Sandbox/blob/86987c7e1f0eb56989696c219416863618d42322/docs/RELEASING.md).
+skipped when unavailable; see [docs/validation-targets.md](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/validation-targets.md)
+and [docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/validation-gaps.md). Contributions: see
+[CONTRIBUTING.md](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/RELEASING.md).
 
 ## License
 
-MIT, see [LICENSE](https://github.com/mauve/Mauve.Sandbox/blob/86987c7e1f0eb56989696c219416863618d42322/LICENSE). The launcher statically links libseccomp
-(LGPL-2.1); see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/86987c7e1f0eb56989696c219416863618d42322/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
+MIT, see [LICENSE](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/LICENSE). The launcher statically links libseccomp
+(LGPL-2.1); see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
