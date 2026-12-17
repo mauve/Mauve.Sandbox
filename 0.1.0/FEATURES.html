@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Mauve.Sandbox features | Mauve.Sandbox </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Mauve.Sandbox features | Mauve.Sandbox ">
+      
+      
+      <link rel="icon" href="favicon.ico">
+      <link rel="stylesheet" href="public/docfx.min.css">
+      <link rel="stylesheet" href="public/main.css">
+      <meta name="docfx:navrel" content="toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="index.html">
+            <img id="logo" class="svg" src="logo.svg" alt="Mauve.Sandbox">
+            Mauve.Sandbox
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="mauvesandbox-features">Mauve.Sandbox features</h1>
+
+<p>This guide is the feature overview for Mauve.Sandbox. Each section names the
+owning requirement in <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.1.0/docs/Requirements/FEAT-20-Mauve-Sandbox.md">FEAT-20</a> and
+its evidence status. <strong>IMPLEMENTED</strong> items are covered by portable tests;
+<strong>PROTECTED/ENVIRONMENT-GATED</strong> items are evidence only where the named lane
+ran; <strong>PLANNED</strong> items do not exist yet. See
+<a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.1.0/docs/validation-gaps.md">docs/validation-gaps.md</a> for per-requirement evidence.
+Installation is described in the <a href="index.html#install">README</a>; every diagnostic
+is listed in <a href="docs/ERROR_CODES.html">ERROR_CODES.md</a>.</p>
+<h2 id="build-a-validated-specification">Build a validated specification</h2>
+<p><code>SandboxBuilder.Create(path, argv0, args...)</code> produces an immutable spec. The
+spec is validated in managed code and again by the launcher before any
+privileged change, and bounds argv and environment size (FEAT-20-003,
+FEAT-20-012). <strong>IMPLEMENTED.</strong></p>
+<pre><code class="lang-csharp">var spec = SandboxBuilder.Create(&quot;/bin/true&quot;, &quot;/bin/true&quot;)
+    .WithPrivilege(SandboxPrivilege.Rootless)
+    .WithRootFileSystem(&quot;/&quot;)
+    .WithSeccomp(SeccompPolicy.AllowAll)
+    .Build();
+</code></pre>
+<h2 id="run-through-a-verified-launcher">Run through a verified launcher</h2>
+<p>The launcher must match a pinned SHA-256 digest and is executed through its
+verified file descriptor. Control data uses a versioned, bounded
+<code>SOCK_SEQPACKET</code> protocol separate from workload stdio (FEAT-20-001,
+FEAT-20-002). Per-RID pins are embedded at build time for <code>linux-x64</code>,
+<code>linux-arm64</code>, <code>linux-musl-x64</code> and <code>linux-musl-arm64</code>. <strong>IMPLEMENTED</strong>;
+cross-built launchers for RIDs other than the build host and NuGet packaging
+with the <code>runtimes/&lt;rid&gt;/native</code> layout are <strong>PLANNED</strong> (see the
+<a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.1.0/docs/RELEASING.md">release status</a>).</p>
+<h2 id="choose-privilege-namespaces-and-identity">Choose privilege, namespaces and identity</h2>
+<p>Root, rootless or automatic privilege; user, mount, pid, net, ipc, uts, cgroup
+and time namespaces; uid/gid maps through <code>newuidmap</code>/<code>newgidmap</code>, capabilities
+and ambient raise (FEAT-20-004). <strong>IMPLEMENTED</strong>; the kernel lanes are
+<strong>PROTECTED/ENVIRONMENT-GATED</strong> (<code>MAUVE_SANDBOX_ROOTLESS_TESTS=1</code>,
+<code>MAUVE_SANDBOX_PRIVILEGED_TESTS=1</code>).</p>
+<h2 id="control-the-file-system-and-descriptors">Control the file system and descriptors</h2>
+<p>Path or new-mount-API roots, ordered tmpfs, bind, proc, device, symlink and
+generic filesystem mounts including overlay, pinned handle binds (FEAT-20-005,
+FEAT-20-017), and a per-descriptor exposure policy that rejects unsafe
+descriptors unless overridden (FEAT-20-006). <strong>IMPLEMENTED.</strong></p>
+<h2 id="restrict-system-calls-files-and-resources">Restrict system calls, files and resources</h2>
+<ul>
+<li>Declarative seccomp policies compiled by libseccomp, with argument
+predicates, user notification, denial logging and PFC/BPF export
+(FEAT-20-007).</li>
+<li>Landlock file-system rules, TCP port rules and scopes (FEAT-20-014); port and
+scope rules need Landlock ABI 4 and 6 and fail closed on older kernels.</li>
+<li>Library-managed cgroups with memory, CPU and pids limits, usage on exit,
+kill and drain (FEAT-20-013), and cgroup eBPF device and egress policies
+(FEAT-20-015, FEAT-20-016).</li>
+</ul>
+<p>Program generation and validation are <strong>IMPLEMENTED</strong>; kernel enforcement is
+<strong>PROTECTED/ENVIRONMENT-GATED</strong>.</p>
+<h2 id="manage-lifetime">Manage lifetime</h2>
+<p>Detached or supervised workloads, suspended start, lifecycle hooks and join
+mode for exec into a running sandbox (FEAT-20-008, FEAT-20-009), bounded
+concurrent output capture (FEAT-20-019). <strong>IMPLEMENTED.</strong></p>
+<h2 id="run-file-operations-without-workload-code">Run file operations without workload code</h2>
+<p>Launcher-executed chown, chmod, mknod, xattr, clone and remove batches validate
+the whole batch up front and run only enumerated operations (FEAT-20-018).
+<strong>IMPLEMENTED.</strong></p>
+<h2 id="observe-and-diagnose">Observe and diagnose</h2>
+<p>Structured logging with <code>LoggerMessage</code> source generation, the
+<code>Mauve.Sandbox</code> meter, and the product-scoped <code>MS-SANDBOX-NNNN</code> catalogue
+(FEAT-20-010, FEAT-20-011). Start-latency and allocation regressions are
+tracked as performance evidence (FEAT-20-020). <strong>IMPLEMENTED.</strong></p>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li>Linux 6.8 or newer and cgroup v2 only; no other operating systems.</li>
+<li>Rootless eBPF device and egress policies are rejected.</li>
+<li>The LGPL-2.1 relink kit for the statically linked libseccomp is <strong>PLANNED</strong>;
+see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.1.0/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md">ADR-0018</a>.</li>
+<li>Seccomp user-notification supervision helpers are <strong>PLANNED</strong>.</li>
+</ul>
+
+</article>
+
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Sandbox documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

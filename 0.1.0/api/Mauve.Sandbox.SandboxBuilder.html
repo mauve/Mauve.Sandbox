@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class SandboxBuilder | Mauve.Sandbox </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class SandboxBuilder | Mauve.Sandbox ">
+      
+      <meta name="description" content="Fluent builder for .  applies the same validation as the launcher, so a spec that builds is only rejected by the launcher for host conditions (missing kernel features, unsafe descriptors, privilege).">
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="Mauve.Sandbox">
+            Mauve.Sandbox
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Mauve.Sandbox.SandboxBuilder">
+
+
+
+  <h1 id="Mauve_Sandbox_SandboxBuilder" data-uid="Mauve.Sandbox.SandboxBuilder" class="text-break">
+    <span dir="auto">Class SandboxBuilder</span>
+  
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><span class="xref">Mauve</span>.<a class="xref" href="Mauve.Sandbox.html">Sandbox</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Mauve.Sandbox.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Fluent builder for <a class="xref" href="Mauve.Sandbox.SandboxSpec.html">SandboxSpec</a>. <a class="xref" href="Mauve.Sandbox.SandboxBuilder.html#Mauve_Sandbox_SandboxBuilder_Build">Build()</a> applies the same validation as the
+launcher, so a spec that builds is only rejected by the launcher for host conditions (missing
+kernel features, unsafe descriptors, privilege).</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class SandboxBuilder</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">SandboxBuilder</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+  </dd></dl>
+
+
+
+
+  <h2 id="Mauve_Sandbox_SandboxBuilder_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>Defaults: <a class="xref" href="Mauve.Sandbox.SandboxPrivilege.html#Mauve_Sandbox_SandboxPrivilege_Auto">Auto</a>, every namespace, an isolated network with loopback up,
+<a class="xref" href="Mauve.Sandbox.SandboxLifetime.html#Mauve_Sandbox_SandboxLifetime_Supervised">Supervised</a>, an empty environment, working directory <code>/</code>, no
+capabilities, and fds 0/1/2 on the sandbox's <code>/dev/null</code>. When no id maps are configured,
+root callers map and run as 65534 (nobody) and rootless callers map their own uid/gid to the same
+numbers inside. A root filesystem and a seccomp policy are always required.</p>
+</div>
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_AddCapability_" data-uid="Mauve.Sandbox.SandboxBuilder.AddCapability*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_AddCapability_Mauve_Sandbox_SandboxCapability_" data-uid="Mauve.Sandbox.SandboxBuilder.AddCapability(Mauve.Sandbox.SandboxCapability)">
+    <span dir="auto">AddCapability(SandboxCapability)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Retains <code class="paramref">capability</code>; every other capability is dropped from every set.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder AddCapability(SandboxCapability capability)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>capability</code> <a class="xref" href="Mauve.Sandbox.SandboxCapability.html">SandboxCapability</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_AddMount_" data-uid="Mauve.Sandbox.SandboxBuilder.AddMount*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_AddMount_Mauve_Sandbox_SandboxMount_" data-uid="Mauve.Sandbox.SandboxBuilder.AddMount(Mauve.Sandbox.SandboxMount)">
+    <span dir="auto">AddMount(SandboxMount)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Appends a mount; mounts are applied in order.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder AddMount(SandboxMount mount)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>mount</code> <a class="xref" href="Mauve.Sandbox.SandboxMount.html">SandboxMount</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_Build_" data-uid="Mauve.Sandbox.SandboxBuilder.Build*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_Build" data-uid="Mauve.Sandbox.SandboxBuilder.Build">
+    <span dir="auto">Build()</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Validates the configuration and produces an immutable spec.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxSpec Build()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxSpec.html">SandboxSpec</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxException.html">SandboxException</a></dt>
+    <dd><p>With <a class="xref" href="Mauve.Sandbox.SandboxErrorCodes.html#Mauve_Sandbox_SandboxErrorCodes_SpecRejected">SpecRejected</a> when invalid.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_Create_" data-uid="Mauve.Sandbox.SandboxBuilder.Create*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_Create_System_String_System_Collections_Generic_IEnumerable_System_String__" data-uid="Mauve.Sandbox.SandboxBuilder.Create(System.String,System.Collections.Generic.IEnumerable{System.String})">
+    <span dir="auto">Create(string, params IEnumerable&lt;string&gt;)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Starts a spec for a new sandbox running <code class="paramref">executable</code> (an absolute path inside the
+sandbox root, or a bare name with <a class="xref" href="Mauve.Sandbox.SandboxBuilder.html#Mauve_Sandbox_SandboxBuilder_WithPathSearch_System_Boolean_">WithPathSearch(bool)</a>). <code class="paramref">arguments</code> is the
+full argv; when empty, argv[0] is the executable.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxBuilder Create(string executable, params IEnumerable&lt;string&gt; arguments)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>executable</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>arguments</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ienumerable-1">IEnumerable</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_JoinExisting_" data-uid="Mauve.Sandbox.SandboxBuilder.JoinExisting*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_JoinExisting_System_Runtime_InteropServices_SafeHandle_System_Runtime_InteropServices_SafeHandle_System_String_System_Collections_Generic_IEnumerable_System_String__" data-uid="Mauve.Sandbox.SandboxBuilder.JoinExisting(System.Runtime.InteropServices.SafeHandle,System.Runtime.InteropServices.SafeHandle,System.String,System.Collections.Generic.IEnumerable{System.String})">
+    <span dir="auto">JoinExisting(SafeHandle, SafeHandle, string, params IEnumerable&lt;string&gt;)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Starts a spec that runs a command inside an existing sandbox (exec-into). The launcher joins the
+target's user, mount, pid, and (unless <a class="xref" href="Mauve.Sandbox.SandboxNetwork.html#Mauve_Sandbox_SandboxNetwork_Host">Host()</a>) network namespaces plus any
+optional namespaces set with <a class="xref" href="Mauve.Sandbox.SandboxBuilder.html#Mauve_Sandbox_SandboxBuilder_WithNamespaces_Mauve_Sandbox_SandboxNamespaces_">WithNamespaces(SandboxNamespaces)</a>, enters <code class="paramref">cgroup</code>, and
+verifies the target is a member of it. Join mode is always supervised.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static SandboxBuilder JoinExisting(SafeHandle processHandle, SafeHandle cgroup, string executable, params IEnumerable&lt;string&gt; arguments)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>processHandle</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.runtime.interopservices.safehandle">SafeHandle</a></dt>
+    <dd><p>A pidfd for a process inside the target sandbox.</p>
+</dd>
+    <dt><code>cgroup</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.runtime.interopservices.safehandle">SafeHandle</a></dt>
+    <dd><p>A cgroup2 directory descriptor for the target sandbox's cgroup.</p>
+</dd>
+    <dt><code>executable</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The command to execute inside the existing sandbox.</p>
+</dd>
+    <dt><code>arguments</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ienumerable-1">IEnumerable</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</dt>
+    <dd><p>The complete argv; when empty, argv[0] is the executable.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_MapGroupIds_" data-uid="Mauve.Sandbox.SandboxBuilder.MapGroupIds*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_MapGroupIds_System_UInt32_System_UInt32_System_UInt32_" data-uid="Mauve.Sandbox.SandboxBuilder.MapGroupIds(System.UInt32,System.UInt32,System.UInt32)">
+    <span dir="auto">MapGroupIds(uint, uint, uint)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Adds a group ID range mapping from the sandbox namespace to the parent namespace.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder MapGroupIds(uint inside, uint outside, uint count = 1)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>inside</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>outside</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>count</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_MapUserIds_" data-uid="Mauve.Sandbox.SandboxBuilder.MapUserIds*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_MapUserIds_System_UInt32_System_UInt32_System_UInt32_" data-uid="Mauve.Sandbox.SandboxBuilder.MapUserIds(System.UInt32,System.UInt32,System.UInt32)">
+    <span dir="auto">MapUserIds(uint, uint, uint)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Adds a user ID range mapping from the sandbox namespace to the parent namespace.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder MapUserIds(uint inside, uint outside, uint count = 1)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>inside</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>outside</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>count</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithAmbientCapabilities_" data-uid="Mauve.Sandbox.SandboxBuilder.WithAmbientCapabilities*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithAmbientCapabilities_System_Boolean_" data-uid="Mauve.Sandbox.SandboxBuilder.WithAmbientCapabilities(System.Boolean)">
+    <span dir="auto">WithAmbientCapabilities(bool)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Raises the retained capabilities into the ambient set so a non-root workload holds them.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithAmbientCapabilities(bool ambient = true)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>ambient</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithCgroup_" data-uid="Mauve.Sandbox.SandboxBuilder.WithCgroup*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithCgroup_System_Runtime_InteropServices_SafeHandle_" data-uid="Mauve.Sandbox.SandboxBuilder.WithCgroup(System.Runtime.InteropServices.SafeHandle)">
+    <span dir="auto">WithCgroup(SafeHandle)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Places the workload in a caller-prepared cgroup2 directory (a descriptor; the caller keeps
+ownership). The launcher writes <code>cgroup.procs</code> before the workload execs.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithCgroup(SafeHandle cgroupDirectory)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>cgroupDirectory</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.runtime.interopservices.safehandle">SafeHandle</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithDescriptor_" data-uid="Mauve.Sandbox.SandboxBuilder.WithDescriptor*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithDescriptor_System_Int32_Mauve_Sandbox_SandboxDescriptor_" data-uid="Mauve.Sandbox.SandboxBuilder.WithDescriptor(System.Int32,Mauve.Sandbox.SandboxDescriptor)">
+    <span dir="auto">WithDescriptor(int, SandboxDescriptor)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Configures what descriptor <code class="paramref">target</code> refers to inside the sandbox.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithDescriptor(int target, SandboxDescriptor descriptor)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>target</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+    <dt><code>descriptor</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithEnvironment_" data-uid="Mauve.Sandbox.SandboxBuilder.WithEnvironment*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithEnvironment_System_String_System_String_" data-uid="Mauve.Sandbox.SandboxBuilder.WithEnvironment(System.String,System.String)">
+    <span dir="auto">WithEnvironment(string, string)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets one environment variable; the workload never inherits the caller's environment.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithEnvironment(string name, string value)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>name</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>value</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithHooks_" data-uid="Mauve.Sandbox.SandboxBuilder.WithHooks*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithHooks_Mauve_Sandbox_SandboxHooks_" data-uid="Mauve.Sandbox.SandboxBuilder.WithHooks(Mauve.Sandbox.SandboxHooks)">
+    <span dir="auto">WithHooks(SandboxHooks)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets lifecycle hooks for barriers, exec, exit, and launch failures.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithHooks(SandboxHooks hooks)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>hooks</code> <a class="xref" href="Mauve.Sandbox.SandboxHooks.html">SandboxHooks</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithHostname_" data-uid="Mauve.Sandbox.SandboxBuilder.WithHostname*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithHostname_System_String_" data-uid="Mauve.Sandbox.SandboxBuilder.WithHostname(System.String)">
+    <span dir="auto">WithHostname(string)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the hostname; requires the UTS namespace.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithHostname(string hostname)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>hostname</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithIdentity_" data-uid="Mauve.Sandbox.SandboxBuilder.WithIdentity*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithIdentity_System_UInt32_System_UInt32_System_Boolean_" data-uid="Mauve.Sandbox.SandboxBuilder.WithIdentity(System.UInt32,System.UInt32,System.Boolean)">
+    <span dir="auto">WithIdentity(uint, uint, bool)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the workload's uid and gid inside the sandbox.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithIdentity(uint userId, uint groupId, bool allowRoot = false)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>userId</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>groupId</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a></dt>
+    <dd></dd>
+    <dt><code>allowRoot</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithLandlock_" data-uid="Mauve.Sandbox.SandboxBuilder.WithLandlock*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithLandlock_Mauve_Sandbox_LandlockPolicy_" data-uid="Mauve.Sandbox.SandboxBuilder.WithLandlock(Mauve.Sandbox.LandlockPolicy)">
+    <span dir="auto">WithLandlock(LandlockPolicy)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Applies an unprivileged Landlock ruleset in the workload immediately before seccomp and exec (FEAT-20-014).
+The launch fails closed with <a class="xref" href="Mauve.Sandbox.SandboxErrorCodes.html#Mauve_Sandbox_SandboxErrorCodes_Unsupported">Unsupported</a> when the kernel cannot enforce it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithLandlock(LandlockPolicy policy)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>policy</code> <a class="xref" href="Mauve.Sandbox.LandlockPolicy.html">LandlockPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithLifetime_" data-uid="Mauve.Sandbox.SandboxBuilder.WithLifetime*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithLifetime_Mauve_Sandbox_SandboxLifetime_" data-uid="Mauve.Sandbox.SandboxBuilder.WithLifetime(Mauve.Sandbox.SandboxLifetime)">
+    <span dir="auto">WithLifetime(SandboxLifetime)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets whether the launcher supervises the workload after exec.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithLifetime(SandboxLifetime lifetime)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>lifetime</code> <a class="xref" href="Mauve.Sandbox.SandboxLifetime.html">SandboxLifetime</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithManagedCgroup_" data-uid="Mauve.Sandbox.SandboxBuilder.WithManagedCgroup*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithManagedCgroup_Mauve_Sandbox_SandboxCgroupOptions_" data-uid="Mauve.Sandbox.SandboxBuilder.WithManagedCgroup(Mauve.Sandbox.SandboxCgroupOptions)">
+    <span dir="auto">WithManagedCgroup(SandboxCgroupOptions)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates a dedicated cgroup per launch under <a class="xref" href="Mauve.Sandbox.SandboxCgroupOptions.html#Mauve_Sandbox_SandboxCgroupOptions_ParentDirectory">ParentDirectory</a>, writes and
+verifies its limits, attaches optional eBPF device and egress programs, places the workload in it, reports
+its usage in <a class="xref" href="Mauve.Sandbox.SandboxExitStatus.html#Mauve_Sandbox_SandboxExitStatus_CgroupUsage">CgroupUsage</a>, and kills, drains, and removes it when the
+<a class="xref" href="Mauve.Sandbox.SandboxProcess.html">SandboxProcess</a> is disposed (whatever the lifetime). Mutually exclusive with <a class="xref" href="Mauve.Sandbox.SandboxBuilder.html#Mauve_Sandbox_SandboxBuilder_WithCgroup_System_Runtime_InteropServices_SafeHandle_">WithCgroup(SafeHandle)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithManagedCgroup(SandboxCgroupOptions options)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>options</code> <a class="xref" href="Mauve.Sandbox.SandboxCgroupOptions.html">SandboxCgroupOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithNamespaces_" data-uid="Mauve.Sandbox.SandboxBuilder.WithNamespaces*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithNamespaces_Mauve_Sandbox_SandboxNamespaces_" data-uid="Mauve.Sandbox.SandboxBuilder.WithNamespaces(Mauve.Sandbox.SandboxNamespaces)">
+    <span dir="auto">WithNamespaces(SandboxNamespaces)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the namespaces. The network bit is derived from <a class="xref" href="Mauve.Sandbox.SandboxBuilder.html#Mauve_Sandbox_SandboxBuilder_WithNetwork_Mauve_Sandbox_SandboxNetwork_">WithNetwork(SandboxNetwork)</a> and ignored here.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithNamespaces(SandboxNamespaces namespaces)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>namespaces</code> <a class="xref" href="Mauve.Sandbox.SandboxNamespaces.html">SandboxNamespaces</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithNetwork_" data-uid="Mauve.Sandbox.SandboxBuilder.WithNetwork*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithNetwork_Mauve_Sandbox_SandboxNetwork_" data-uid="Mauve.Sandbox.SandboxBuilder.WithNetwork(Mauve.Sandbox.SandboxNetwork)">
+    <span dir="auto">WithNetwork(SandboxNetwork)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets whether the sandbox creates, joins, or shares a network namespace.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithNetwork(SandboxNetwork network)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>network</code> <a class="xref" href="Mauve.Sandbox.SandboxNetwork.html">SandboxNetwork</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithPathSearch_" data-uid="Mauve.Sandbox.SandboxBuilder.WithPathSearch*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithPathSearch_System_Boolean_" data-uid="Mauve.Sandbox.SandboxBuilder.WithPathSearch(System.Boolean)">
+    <span dir="auto">WithPathSearch(bool)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Resolves a bare executable name through the sandbox's <code>PATH</code> (execvp semantics).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithPathSearch(bool search = true)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>search</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithPrivilege_" data-uid="Mauve.Sandbox.SandboxBuilder.WithPrivilege*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithPrivilege_Mauve_Sandbox_SandboxPrivilege_" data-uid="Mauve.Sandbox.SandboxBuilder.WithPrivilege(Mauve.Sandbox.SandboxPrivilege)">
+    <span dir="auto">WithPrivilege(SandboxPrivilege)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the privilege mode required for launch.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithPrivilege(SandboxPrivilege privilege)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>privilege</code> <a class="xref" href="Mauve.Sandbox.SandboxPrivilege.html">SandboxPrivilege</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithResourceLimit_" data-uid="Mauve.Sandbox.SandboxBuilder.WithResourceLimit*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithResourceLimit_Mauve_Sandbox_SandboxResource_System_UInt64_System_UInt64_" data-uid="Mauve.Sandbox.SandboxBuilder.WithResourceLimit(Mauve.Sandbox.SandboxResource,System.UInt64,System.UInt64)">
+    <span dir="auto">WithResourceLimit(SandboxResource, ulong, ulong)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets one Linux resource limit applied before exec.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithResourceLimit(SandboxResource resource, ulong soft, ulong hard)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>resource</code> <a class="xref" href="Mauve.Sandbox.SandboxResource.html">SandboxResource</a></dt>
+    <dd></dd>
+    <dt><code>soft</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint64">ulong</a></dt>
+    <dd></dd>
+    <dt><code>hard</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint64">ulong</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithRootAdoption_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootAdoption*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithRootAdoption_Mauve_Sandbox_SandboxRootAdoption_System_String_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootAdoption(Mauve.Sandbox.SandboxRootAdoption,System.String)">
+    <span dir="auto">WithRootAdoption(SandboxRootAdoption, string?)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Configures root adoption for callers whose root mount has no parent (for example an initramfs PID 1):
+the launcher bind-mounts the current root at <code class="paramref">path</code> (relative to that root) first.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithRootAdoption(SandboxRootAdoption adoption, string? path = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>adoption</code> <a class="xref" href="Mauve.Sandbox.SandboxRootAdoption.html">SandboxRootAdoption</a></dt>
+    <dd></dd>
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithRootFileSystem_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootFileSystem*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithRootFileSystem_System_String_Mauve_Sandbox_SandboxMountOptions_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootFileSystem(System.String,Mauve.Sandbox.SandboxMountOptions)">
+    <span dir="auto">WithRootFileSystem(string, SandboxMountOptions)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the directory that becomes the sandbox root (bind-mounted and pivoted into), with root mount
+restrictions applied before pivot.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithRootFileSystem(string path, SandboxMountOptions options)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>options</code> <a class="xref" href="Mauve.Sandbox.SandboxMountOptions.html">SandboxMountOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithRootFileSystem_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootFileSystem*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithRootFileSystem_System_String_System_Boolean_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootFileSystem(System.String,System.Boolean)">
+    <span dir="auto">WithRootFileSystem(string, bool)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the directory that becomes the sandbox root (bind-mounted and pivoted into).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithRootFileSystem(string path, bool readOnly = false)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>readOnly</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithRootFileSystemHandle_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootFileSystemHandle*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithRootFileSystemHandle_System_Runtime_InteropServices_SafeHandle_Mauve_Sandbox_SandboxMountOptions_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootFileSystemHandle(System.Runtime.InteropServices.SafeHandle,Mauve.Sandbox.SandboxMountOptions)">
+    <span dir="auto">WithRootFileSystemHandle(SafeHandle, SandboxMountOptions)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets a caller-owned open directory as the sandbox root. This requires
+root privilege. The handle must remain open until the launcher receives
+the specification. Submounts are not included.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithRootFileSystemHandle(SafeHandle directory, SandboxMountOptions options)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>directory</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.runtime.interopservices.safehandle">SafeHandle</a></dt>
+    <dd></dd>
+    <dt><code>options</code> <a class="xref" href="Mauve.Sandbox.SandboxMountOptions.html">SandboxMountOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithRootFileSystemMount_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootFileSystemMount*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithRootFileSystemMount_System_String_System_String_System_Collections_Generic_IReadOnlyList_Mauve_Sandbox_SandboxFileSystemParameter__Mauve_Sandbox_SandboxMountOptions_" data-uid="Mauve.Sandbox.SandboxBuilder.WithRootFileSystemMount(System.String,System.String,System.Collections.Generic.IReadOnlyList{Mauve.Sandbox.SandboxFileSystemParameter},Mauve.Sandbox.SandboxMountOptions)">
+    <span dir="auto">WithRootFileSystemMount(string, string, IReadOnlyList&lt;SandboxFileSystemParameter&gt;, SandboxMountOptions)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets a new-mount-API filesystem that becomes the sandbox root. Mutually exclusive with
+<a class="xref" href="Mauve.Sandbox.SandboxBuilder.html#Mauve_Sandbox_SandboxBuilder_WithRootFileSystem_System_String_System_Boolean_">WithRootFileSystem(string, bool)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithRootFileSystemMount(string fileSystemType, string source, IReadOnlyList&lt;SandboxFileSystemParameter&gt; parameters, SandboxMountOptions options = SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>fileSystemType</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>source</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+    <dt><code>parameters</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Mauve.Sandbox.SandboxFileSystemParameter.html">SandboxFileSystemParameter</a>&gt;</dt>
+    <dd></dd>
+    <dt><code>options</code> <a class="xref" href="Mauve.Sandbox.SandboxMountOptions.html">SandboxMountOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithSeccomp_" data-uid="Mauve.Sandbox.SandboxBuilder.WithSeccomp*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithSeccomp_Mauve_Sandbox_SeccompPolicy_" data-uid="Mauve.Sandbox.SandboxBuilder.WithSeccomp(Mauve.Sandbox.SeccompPolicy)">
+    <span dir="auto">WithSeccomp(SeccompPolicy)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the mandatory seccomp policy compiled before exec.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithSeccomp(SeccompPolicy policy)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>policy</code> <a class="xref" href="Mauve.Sandbox.SeccompPolicy.html">SeccompPolicy</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithStandardError_" data-uid="Mauve.Sandbox.SandboxBuilder.WithStandardError*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithStandardError_Mauve_Sandbox_SandboxDescriptor_" data-uid="Mauve.Sandbox.SandboxBuilder.WithStandardError(Mauve.Sandbox.SandboxDescriptor)">
+    <span dir="auto">WithStandardError(SandboxDescriptor)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Configures descriptor 2 inside the sandbox.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithStandardError(SandboxDescriptor descriptor)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>descriptor</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithStandardInput_" data-uid="Mauve.Sandbox.SandboxBuilder.WithStandardInput*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithStandardInput_Mauve_Sandbox_SandboxDescriptor_" data-uid="Mauve.Sandbox.SandboxBuilder.WithStandardInput(Mauve.Sandbox.SandboxDescriptor)">
+    <span dir="auto">WithStandardInput(SandboxDescriptor)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Configures descriptor 0 inside the sandbox.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithStandardInput(SandboxDescriptor descriptor)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>descriptor</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithStandardOutput_" data-uid="Mauve.Sandbox.SandboxBuilder.WithStandardOutput*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithStandardOutput_Mauve_Sandbox_SandboxDescriptor_" data-uid="Mauve.Sandbox.SandboxBuilder.WithStandardOutput(Mauve.Sandbox.SandboxDescriptor)">
+    <span dir="auto">WithStandardOutput(SandboxDescriptor)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Configures descriptor 1 inside the sandbox.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithStandardOutput(SandboxDescriptor descriptor)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>descriptor</code> <a class="xref" href="Mauve.Sandbox.SandboxDescriptor.html">SandboxDescriptor</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Mauve_Sandbox_SandboxBuilder_WithWorkingDirectory_" data-uid="Mauve.Sandbox.SandboxBuilder.WithWorkingDirectory*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxBuilder_WithWorkingDirectory_System_String_" data-uid="Mauve.Sandbox.SandboxBuilder.WithWorkingDirectory(System.String)">
+    <span dir="auto">WithWorkingDirectory(string)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the workload working directory inside the sandbox.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SandboxBuilder WithWorkingDirectory(string path)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Mauve.Sandbox.SandboxBuilder.html">SandboxBuilder</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Sandbox documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

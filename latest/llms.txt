@@ -2,7 +2,7 @@
 
 > Mauve.Sandbox is a NativeAOT-compatible Linux sandbox library for .NET 10. It runs one program in an isolated process. A validated, immutable `SandboxSpec` built with `SandboxBuilder` is enforced by a SHA-256-pinned native launcher using namespaces, seccomp, Landlock, cgroups v2 and eBPF.
 
-This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Sandbox. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Sandbox/main/llms-full.txt).
+This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Sandbox. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Sandbox/0.1.0/llms-full.txt).
 
 ## Rules for correct usage
 
@@ -18,17 +18,17 @@ This file is for AI coding agents. Read the rules below before writing or review
 
 ## Docs
 
-- [README](https://mauve.github.io/Mauve.Sandbox/main/README.md): installation and a minimal example.
-- [Features guide](https://mauve.github.io/Mauve.Sandbox/main/FEATURES.md): every capability with limits and status.
-- [Diagnostic codes](https://mauve.github.io/Mauve.Sandbox/main/docs/ERROR_CODES.md): every `MS-SANDBOX-NNNN` code and operator action.
-- [Documentation site](https://mauve.github.io/Mauve.Sandbox/main/): rendered guides and API reference.
+- [README](https://mauve.github.io/Mauve.Sandbox/0.1.0/README.md): installation and a minimal example.
+- [Features guide](https://mauve.github.io/Mauve.Sandbox/0.1.0/FEATURES.md): every capability with limits and status.
+- [Diagnostic codes](https://mauve.github.io/Mauve.Sandbox/0.1.0/docs/ERROR_CODES.md): every `MS-SANDBOX-NNNN` code and operator action.
+- [Documentation site](https://mauve.github.io/Mauve.Sandbox/0.1.0/): rendered guides and API reference.
 
 ## API reference
 
-- [Mauve.Sandbox](https://mauve.github.io/Mauve.Sandbox/main/api/Mauve.Sandbox.html): `SandboxBuilder`, `SandboxLauncher`, `SeccompPolicy`, `LandlockPolicy`, `SandboxCgroupOptions`.
+- [Mauve.Sandbox](https://mauve.github.io/Mauve.Sandbox/0.1.0/api/Mauve.Sandbox.html): `SandboxBuilder`, `SandboxLauncher`, `SeccompPolicy`, `LandlockPolicy`, `SandboxCgroupOptions`.
 
 
 ## Optional
 
-- [Changelog](https://mauve.github.io/Mauve.Sandbox/main/CHANGELOG.md)
+- [Changelog](https://mauve.github.io/Mauve.Sandbox/0.1.0/CHANGELOG.md)
 - [Source repository](https://github.com/mauve/Mauve.Sandbox)
