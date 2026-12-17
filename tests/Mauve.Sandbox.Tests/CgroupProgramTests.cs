@@ -6,61 +6,59 @@ using Mauve.Sandbox.Bpf;
 namespace Mauve.Sandbox.Tests;
 
 /// <summary>Evaluates the generated cgroup device and egress programs with <see cref="BpfInterpreter"/>.</summary>
+[TestClass]
 public sealed class CgroupProgramTests
 {
     private const uint Tcp = 6;
     private const uint Udp = 17;
 
-    [Theory]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-015")]
-    [InlineData(SandboxDeviceType.Character, 1U, 3U, SandboxDeviceAccess.Read, true)]
-    [InlineData(SandboxDeviceType.Character, 1U, 9U, SandboxDeviceAccess.ReadWrite, true)]
-    [InlineData(SandboxDeviceType.Character, 1U, 3U, SandboxDeviceAccess.MakeNode, false)]
-    [InlineData(SandboxDeviceType.Character, 1U, 1U, SandboxDeviceAccess.Read, false)]
-    [InlineData(SandboxDeviceType.Character, 5U, 1U, SandboxDeviceAccess.Write, false)]
-    [InlineData(SandboxDeviceType.Block, 1U, 3U, SandboxDeviceAccess.Read, false)]
-    [InlineData(SandboxDeviceType.Block, 8U, 0U, SandboxDeviceAccess.Read, false)]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-015 cgroup eBPF device allowlist")]
+    [DataRow(SandboxDeviceType.Character, 1U, 3U, SandboxDeviceAccess.Read, true)]
+    [DataRow(SandboxDeviceType.Character, 1U, 9U, SandboxDeviceAccess.ReadWrite, true)]
+    [DataRow(SandboxDeviceType.Character, 1U, 3U, SandboxDeviceAccess.MakeNode, false)]
+    [DataRow(SandboxDeviceType.Character, 1U, 1U, SandboxDeviceAccess.Read, false)]
+    [DataRow(SandboxDeviceType.Character, 5U, 1U, SandboxDeviceAccess.Write, false)]
+    [DataRow(SandboxDeviceType.Block, 1U, 3U, SandboxDeviceAccess.Read, false)]
+    [DataRow(SandboxDeviceType.Block, 8U, 0U, SandboxDeviceAccess.Read, false)]
     public void Standard_character_devices_allow_only_memory_devices(
         SandboxDeviceType type, uint major, uint minor, SandboxDeviceAccess access, bool allowed)
     {
         var program = CgroupPrograms.GenerateDeviceProgram(SandboxDevicePolicy.StandardCharacterDevices);
 
-        Assert.Equal(allowed ? 1UL : 0UL, BpfInterpreter.Run(program, Device(type, major, minor, access)));
+        Assert.AreEqual(allowed ? 1UL : 0UL, BpfInterpreter.Run(program, Device(type, major, minor, access)));
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-015")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-015 cgroup eBPF device allowlist")]
     public void Wildcard_device_rules_and_deny_all_behave_as_documented()
     {
         var anyTty = CgroupPrograms.GenerateDeviceProgram(SandboxDevicePolicy.Allow(
             [new SandboxDeviceRule(SandboxDeviceType.Any, 136, null, SandboxDeviceAccess.ReadWrite)]));
         var denyAll = CgroupPrograms.GenerateDeviceProgram(SandboxDevicePolicy.DenyAll);
 
-        Assert.Equal(1UL, BpfInterpreter.Run(anyTty, Device(SandboxDeviceType.Character, 136, 4, SandboxDeviceAccess.Write)));
-        Assert.Equal(1UL, BpfInterpreter.Run(anyTty, Device(SandboxDeviceType.Block, 136, 0, SandboxDeviceAccess.Read)));
-        Assert.Equal(0UL, BpfInterpreter.Run(anyTty, Device(SandboxDeviceType.Character, 137, 0, SandboxDeviceAccess.Read)));
-        Assert.Equal(0UL, BpfInterpreter.Run(denyAll, Device(SandboxDeviceType.Character, 1, 3, SandboxDeviceAccess.Read)));
+        Assert.AreEqual(1UL, BpfInterpreter.Run(anyTty, Device(SandboxDeviceType.Character, 136, 4, SandboxDeviceAccess.Write)));
+        Assert.AreEqual(1UL, BpfInterpreter.Run(anyTty, Device(SandboxDeviceType.Block, 136, 0, SandboxDeviceAccess.Read)));
+        Assert.AreEqual(0UL, BpfInterpreter.Run(anyTty, Device(SandboxDeviceType.Character, 137, 0, SandboxDeviceAccess.Read)));
+        Assert.AreEqual(0UL, BpfInterpreter.Run(denyAll, Device(SandboxDeviceType.Character, 1, 3, SandboxDeviceAccess.Read)));
         _ = Assert.Throws<ArgumentException>(() => SandboxDevicePolicy.Allow(
             [new SandboxDeviceRule(SandboxDeviceType.Character, 1, 3, SandboxDeviceAccess.None)]));
         _ = Assert.Throws<ArgumentException>(() => SandboxDevicePolicy.Allow(
             [new SandboxDeviceRule((SandboxDeviceType)7, 1, 3, SandboxDeviceAccess.Read)]));
     }
 
-    [Theory]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-016")]
-    [InlineData("169.254.169.254", 80, Tcp, false)]
-    [InlineData("169.254.0.1", 53, Udp, false)]
-    [InlineData("168.63.129.16", 80, Tcp, false)]
-    [InlineData("168.63.129.17", 80, Tcp, true)]
-    [InlineData("8.8.8.8", 53, Udp, true)]
-    [InlineData("::ffff:169.254.169.254", 80, Tcp, false)]
-    [InlineData("::ffff:168.63.129.16", 32526, Tcp, false)]
-    [InlineData("::ffff:1.1.1.1", 443, Tcp, true)]
-    [InlineData("2001:db8::1", 443, Tcp, true)]
-    [InlineData("fe80::1", 443, Tcp, true)]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-016 cgroup eBPF egress policy")]
+    [DataRow("169.254.169.254", 80, Tcp, false)]
+    [DataRow("169.254.0.1", 53, Udp, false)]
+    [DataRow("168.63.129.16", 80, Tcp, false)]
+    [DataRow("168.63.129.17", 80, Tcp, true)]
+    [DataRow("8.8.8.8", 53, Udp, true)]
+    [DataRow("::ffff:169.254.169.254", 80, Tcp, false)]
+    [DataRow("::ffff:168.63.129.16", 32526, Tcp, false)]
+    [DataRow("::ffff:1.1.1.1", 443, Tcp, true)]
+    [DataRow("2001:db8::1", 443, Tcp, true)]
+    [DataRow("fe80::1", 443, Tcp, true)]
     public void Platform_denylist_blocks_link_local_and_wireserver(string address, int port, uint protocol, bool allowed)
     {
         var policy = SandboxEgressPolicy.Create(
@@ -70,23 +68,22 @@ public sealed class CgroupProgramTests
                 new SandboxEgressRule(SandboxEgressAction.Deny, IPNetwork.Parse("168.63.129.16/32")),
             ]);
 
-        Assert.Equal(allowed ? 1UL : 0UL, Evaluate(policy, address, port, protocol));
+        Assert.AreEqual(allowed ? 1UL : 0UL, Evaluate(policy, address, port, protocol));
     }
 
-    [Theory]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-016")]
-    [InlineData("10.1.2.3", 443, Tcp, true)]
-    [InlineData("10.1.2.3", 80, Tcp, false)]
-    [InlineData("10.1.2.3", 443, Udp, false)]
-    [InlineData("10.0.0.1", 443, Tcp, false)]
-    [InlineData("11.0.0.1", 443, Tcp, false)]
-    [InlineData("2001:db8:ffff::5", 53, Udp, true)]
-    [InlineData("2001:db8:ffff::5", 53, Tcp, true)]
-    [InlineData("2001:db8:ffff::5", 54, Udp, false)]
-    [InlineData("2001:db9::5", 53, Udp, false)]
-    [InlineData("::ffff:10.1.2.3", 443, Tcp, true)]
-    [InlineData("::ffff:10.1.2.3", 444, Tcp, false)]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-016 cgroup eBPF egress policy")]
+    [DataRow("10.1.2.3", 443, Tcp, true)]
+    [DataRow("10.1.2.3", 80, Tcp, false)]
+    [DataRow("10.1.2.3", 443, Udp, false)]
+    [DataRow("10.0.0.1", 443, Tcp, false)]
+    [DataRow("11.0.0.1", 443, Tcp, false)]
+    [DataRow("2001:db8:ffff::5", 53, Udp, true)]
+    [DataRow("2001:db8:ffff::5", 53, Tcp, true)]
+    [DataRow("2001:db8:ffff::5", 54, Udp, false)]
+    [DataRow("2001:db9::5", 53, Udp, false)]
+    [DataRow("::ffff:10.1.2.3", 443, Tcp, true)]
+    [DataRow("::ffff:10.1.2.3", 444, Tcp, false)]
     public void Default_deny_policies_allow_only_matching_rules_in_order(string address, int port, uint protocol, bool allowed)
     {
         var policy = SandboxEgressPolicy.Create(
@@ -102,12 +99,11 @@ public sealed class CgroupProgramTests
                     53),
             ]);
 
-        Assert.Equal(allowed ? 1UL : 0UL, Evaluate(policy, address, port, protocol));
+        Assert.AreEqual(allowed ? 1UL : 0UL, Evaluate(policy, address, port, protocol));
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-016")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-016 cgroup eBPF egress policy")]
     public void Egress_rules_reject_mapped_networks_and_inverted_port_ranges()
     {
         _ = Assert.Throws<ArgumentException>(() => SandboxEgressPolicy.Create(
@@ -119,26 +115,24 @@ public sealed class CgroupProgramTests
         _ = Assert.Throws<ArgumentException>(() => SandboxEgressPolicy.Create(
             SandboxEgressAction.Allow,
             [new SandboxEgressRule(SandboxEgressAction.Deny, IPNetwork.Parse("10.0.0.0/8"), 0)]));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => SandboxEgressPolicy.Create((SandboxEgressAction)3, []));
+        _ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SandboxEgressPolicy.Create((SandboxEgressAction)3, []));
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-016")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-016 cgroup eBPF egress policy")]
     public void Networks_split_into_host_order_words_and_masks()
     {
         var (v4, v4Masks) = CgroupPrograms.Split(IPNetwork.Parse("10.0.0.0/8"));
         var (v6, v6Masks) = CgroupPrograms.Split(IPNetwork.Parse("2001:db8:ff00::/40"));
 
-        Assert.Equal([0x0a000000U], v4);
-        Assert.Equal([0xff000000U], v4Masks);
-        Assert.Equal([0x20010db8U, 0xff000000U, 0U, 0U], v6);
-        Assert.Equal([uint.MaxValue, 0xff000000U, 0U, 0U], v6Masks);
+        Assert.AreSequenceEqual([0x0a000000U], v4);
+        Assert.AreSequenceEqual([0xff000000U], v4Masks);
+        Assert.AreSequenceEqual([0x20010db8U, 0xff000000U, 0U, 0U], v6);
+        Assert.AreSequenceEqual([uint.MaxValue, 0xff000000U, 0U, 0U], v6Masks);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-016")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-016 cgroup eBPF egress policy")]
     public void The_largest_policies_stay_within_the_instruction_limit()
     {
         var rules = Enumerable.Range(0, SandboxEgressPolicy.MaximumRules)
@@ -151,8 +145,11 @@ public sealed class CgroupProgramTests
             .ToArray();
         var policy = SandboxEgressPolicy.Create(SandboxEgressAction.Allow, rules);
 
-        Assert.InRange(CgroupPrograms.GenerateEgressProgram(policy, AddressFamily.InterNetworkV6).Length, 1, BpfAssembler.MaximumInstructions);
-        Assert.InRange(CgroupPrograms.GenerateEgressProgram(policy, AddressFamily.InterNetwork).Length, 1, BpfAssembler.MaximumInstructions);
+        Assert.IsGreaterThanOrEqualTo(1, CgroupPrograms.GenerateEgressProgram(policy, AddressFamily.InterNetworkV6).Length);
+
+        Assert.IsLessThanOrEqualTo(BpfAssembler.MaximumInstructions, CgroupPrograms.GenerateEgressProgram(policy, AddressFamily.InterNetworkV6).Length);
+        Assert.IsGreaterThanOrEqualTo(1, CgroupPrograms.GenerateEgressProgram(policy, AddressFamily.InterNetwork).Length);
+        Assert.IsLessThanOrEqualTo(BpfAssembler.MaximumInstructions, CgroupPrograms.GenerateEgressProgram(policy, AddressFamily.InterNetwork).Length);
     }
 
     private static ulong Evaluate(SandboxEgressPolicy policy, string address, int port, uint protocol)

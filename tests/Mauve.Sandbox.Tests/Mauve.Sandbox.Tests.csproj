@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="MSTest.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
@@ -6,13 +6,10 @@
     <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
 
-    <ItemGroup>
-        <PackageReference Include="xunit" />
-        <PackageReference Include="Mauve.Governance.Testing.XunitV2" />
-        <PackageReference Include="xunit.runner.visualstudio" />
-        <PackageReference Include="Microsoft.NET.Test.Sdk" />
-        <PackageReference Include="coverlet.collector" />
-    </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Mauve.Governance.Testing.MSTest" PrivateAssets="all" />
+    <PackageReference Include="Mauve.Governance.Testing.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mauve.Sandbox\Mauve.Sandbox.csproj" />
@@ -25,8 +22,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="Xunit" />
-    <Using Include="Mauve.Governance.Testing.XunitV2" />
     <Using Include="Mauve.Sandbox.TestSupport" />
   </ItemGroup>
   <PropertyGroup>

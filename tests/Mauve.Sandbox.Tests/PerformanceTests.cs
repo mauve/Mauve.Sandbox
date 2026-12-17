@@ -18,6 +18,7 @@ namespace Mauve.Sandbox.Tests;
 /// Allocation budgets are deterministic and always run; start latency needs unprivileged user
 /// namespaces and is reported as skipped outside the rootless lane (<c>MAUVE_SANDBOX_ROOTLESS_TESTS=1</c>).
 /// </summary>
+[TestClass]
 public sealed class PerformanceTests
 {
     private const int LatencyIterations = 25;
@@ -32,9 +33,8 @@ public sealed class PerformanceTests
 
     private static readonly Lock ResultsLock = new();
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-020")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-020 Start-latency and allocation regression evidence")]
     public void Spec_serialization_stays_within_the_allocation_baseline()
     {
         var spec = RepresentativeSpec();
@@ -51,13 +51,12 @@ public sealed class PerformanceTests
         }
 
         var perCall = (GC.GetAllocatedBytesForCurrentThread() - before) / 1_000;
-        Assert.True(length > 0);
+        Assert.IsGreaterThan(0, length);
         AssertWithinBaseline("specSerializationBytesPerCall", perCall);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-020")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-020 Start-latency and allocation regression evidence")]
     public void Ebpf_program_generation_stays_within_the_allocation_baseline()
     {
         var device = SandboxDevicePolicy.StandardCharacterDevices;
@@ -80,13 +79,12 @@ public sealed class PerformanceTests
         }
 
         var perCall = (GC.GetAllocatedBytesForCurrentThread() - before) / 1_000;
-        Assert.True(instructions > 0);
+        Assert.IsGreaterThan(0, instructions);
         AssertWithinBaseline("ebpfGenerationBytesPerPolicySet", perCall);
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-020")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-020 Start-latency and allocation regression evidence")]
     public async Task Rootless_start_to_exit_latency_stays_within_the_baseline()
     {
         var launcher = Launcher();
@@ -114,7 +112,7 @@ public sealed class PerformanceTests
         try
         {
             var status = await sandbox.WaitForExitAsync().ConfigureAwait(false);
-            Assert.Equal(0, status.ExitCode);
+            Assert.AreEqual(0, status.ExitCode);
         }
         finally
         {
@@ -162,8 +160,8 @@ public sealed class PerformanceTests
         var tolerance = entry.GetProperty("tolerance").GetDouble();
         var limit = (long)Math.Ceiling(expected * tolerance);
         RecordResult(metric, measured, expected, limit);
-        Assert.True(
-            measured <= limit,
+        Assert.IsLessThanOrEqualTo(
+            limit, measured,
             $"{metric} measured {measured}, above the pinned baseline {expected} x {tolerance} = {limit}.");
     }
 

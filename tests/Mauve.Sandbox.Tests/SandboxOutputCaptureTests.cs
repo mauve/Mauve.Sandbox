@@ -1,10 +1,10 @@
 namespace Mauve.Sandbox.Tests;
 
+[TestClass]
 public sealed class SandboxOutputCaptureTests
 {
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Capture_keeps_both_streams_within_one_limit_and_drains_excess()
     {
         var standardOutput = Enumerable.Range(0, 40_000).Select(static value => (byte)(value % 251)).ToArray();
@@ -12,34 +12,32 @@ public sealed class SandboxOutputCaptureTests
         using var output = new MemoryStream(standardOutput);
         using var error = new MemoryStream(standardError);
 
-        var result = await SandboxOutputCapture.CaptureAsync(output, error, 12_345).ConfigureAwait(false);
+        var result = await SandboxOutputCapture.CaptureAsync(output, error, 12_345, TestContext.CancellationToken).ConfigureAwait(false);
 
-        Assert.True(result.Truncated);
-        Assert.Equal(12_345, result.StandardOutput.Length + result.StandardError.Length);
-        Assert.Equal(standardOutput.AsSpan(0, result.StandardOutput.Length).ToArray(), result.StandardOutput.ToArray());
-        Assert.Equal(standardError.AsSpan(0, result.StandardError.Length).ToArray(), result.StandardError.ToArray());
-        Assert.Equal(output.Length, output.Position);
-        Assert.Equal(error.Length, error.Position);
+        Assert.IsTrue(result.Truncated);
+        Assert.AreEqual(12_345, result.StandardOutput.Length + result.StandardError.Length);
+        Assert.AreSequenceEqual(standardOutput.AsSpan(0, result.StandardOutput.Length).ToArray(), result.StandardOutput.ToArray());
+        Assert.AreSequenceEqual(standardError.AsSpan(0, result.StandardError.Length).ToArray(), result.StandardError.ToArray());
+        Assert.AreEqual(output.Length, output.Position);
+        Assert.AreEqual(error.Length, error.Position);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Capture_returns_complete_separate_streams_without_truncation()
     {
         using var output = new MemoryStream("out"u8.ToArray());
         using var error = new MemoryStream("err"u8.ToArray());
 
-        var result = await SandboxOutputCapture.CaptureAsync(output, error, 6).ConfigureAwait(false);
+        var result = await SandboxOutputCapture.CaptureAsync(output, error, 6, TestContext.CancellationToken).ConfigureAwait(false);
 
-        Assert.False(result.Truncated);
-        Assert.Equal("out"u8.ToArray(), result.StandardOutput.ToArray());
-        Assert.Equal("err"u8.ToArray(), result.StandardError.ToArray());
+        Assert.IsFalse(result.Truncated);
+        Assert.AreSequenceEqual("out"u8.ToArray(), result.StandardOutput.ToArray());
+        Assert.AreSequenceEqual("err"u8.ToArray(), result.StandardError.ToArray());
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Capture_reads_both_streams_concurrently()
     {
         var barrier = new ReadBarrier();
@@ -49,14 +47,13 @@ public sealed class SandboxOutputCaptureTests
 
         var result = await SandboxOutputCapture.CaptureAsync(output, error, 6, timeout.Token).ConfigureAwait(false);
 
-        Assert.False(result.Truncated);
-        Assert.Equal("out"u8.ToArray(), result.StandardOutput.ToArray());
-        Assert.Equal("err"u8.ToArray(), result.StandardError.ToArray());
+        Assert.IsFalse(result.Truncated);
+        Assert.AreSequenceEqual("out"u8.ToArray(), result.StandardOutput.ToArray());
+        Assert.AreSequenceEqual("err"u8.ToArray(), result.StandardError.ToArray());
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Capture_cancellation_stops_both_readers_without_returning_a_result()
     {
         using var cancellation = new CancellationTokenSource();
@@ -71,71 +68,67 @@ public sealed class SandboxOutputCaptureTests
 
         using var output = new CancellationStream(CancelAfterBothStart);
         using var error = new CancellationStream(CancelAfterBothStart);
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(() =>
             SandboxOutputCapture.CaptureAsync(output, error, 1024, cancellation.Token)).ConfigureAwait(false);
-        Assert.True(output.CancellationObserved);
-        Assert.True(error.CancellationObserved);
+        Assert.IsTrue(output.CancellationObserved);
+        Assert.IsTrue(error.CancellationObserved);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Capture_rejects_an_invalid_limit_or_shared_stream()
     {
         using var output = new MemoryStream();
         using var error = new MemoryStream();
 
-        _ = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            SandboxOutputCapture.CaptureAsync(output, error, 0)).ConfigureAwait(false);
+        _ = await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>
+            SandboxOutputCapture.CaptureAsync(output, error, 0, TestContext.CancellationToken)).ConfigureAwait(false);
         _ = await Assert.ThrowsAsync<ArgumentException>(() =>
-            SandboxOutputCapture.CaptureAsync(output, output, 1024)).ConfigureAwait(false);
-        Assert.Equal(0, output.Position);
-        Assert.Equal(0, error.Position);
+            SandboxOutputCapture.CaptureAsync(output, output, 1024, TestContext.CancellationToken)).ConfigureAwait(false);
+        Assert.AreEqual(0, output.Position);
+        Assert.AreEqual(0, error.Position);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Capture_propagates_read_failure_and_cancels_the_other_reader()
     {
         using var output = new FailingStream();
         using var error = new CancellationStream();
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        _ = await Assert.ThrowsAsync<IOException>(() =>
+        _ = await Assert.ThrowsExactlyAsync<IOException>(() =>
             SandboxOutputCapture.CaptureAsync(output, error, 1024, timeout.Token)).ConfigureAwait(false);
 
-        Assert.True(error.CancellationObserved);
+        Assert.IsTrue(error.CancellationObserved);
     }
 
-    [Fact]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Capture_preserves_read_failure_when_a_cancellation_callback_fails()
     {
         using var output = new FailingCancellationStream();
         using var error = new CancellationStream();
 
-        var failure = await Assert.ThrowsAsync<AggregateException>(() =>
-            SandboxOutputCapture.CaptureAsync(output, error, 1024)).ConfigureAwait(false);
+        var failure = await Assert.ThrowsExactlyAsync<AggregateException>(() =>
+            SandboxOutputCapture.CaptureAsync(output, error, 1024, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.Contains(failure.Flatten().InnerExceptions, exception => exception is IOException);
-        Assert.Contains(failure.Flatten().InnerExceptions, exception => exception is InvalidOperationException);
+        Assert.Contains(exception => exception is IOException, failure.Flatten().InnerExceptions);
+        Assert.Contains(exception => exception is InvalidOperationException, failure.Flatten().InnerExceptions);
     }
 
-    [Fact(Requires = SandboxTestLane.Rootless)]
-    [Feature("FEAT-20")]
-    [Requirement("FEAT-20-019")]
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Pipe_capture_rejects_non_pipes_and_closes_transferred_handles()
     {
         using var output = File.OpenHandle("/dev/null", FileMode.Open, FileAccess.Read);
         using var error = File.OpenHandle("/dev/null", FileMode.Open, FileAccess.Read);
 
-        _ = await Assert.ThrowsAsync<System.ComponentModel.Win32Exception>(() =>
-            SandboxOutputCapture.CapturePipesAsync(output, error, 1024)).ConfigureAwait(false);
+        _ = await Assert.ThrowsExactlyAsync<System.ComponentModel.Win32Exception>(() =>
+            SandboxOutputCapture.CapturePipesAsync(output, error, 1024, TestContext.CancellationToken)).ConfigureAwait(false);
 
-        Assert.True(output.IsClosed);
-        Assert.True(error.IsClosed);
+        Assert.IsTrue(output.IsClosed);
+        Assert.IsTrue(error.IsClosed);
     }
 
     private sealed class FailingStream : MemoryStream
@@ -205,4 +198,6 @@ public sealed class SandboxOutputCaptureTests
             return await base.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    public TestContext TestContext { get; set; } = null!;
 }
