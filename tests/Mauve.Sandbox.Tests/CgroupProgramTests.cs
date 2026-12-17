@@ -11,7 +11,9 @@ public sealed class CgroupProgramTests
     private const uint Tcp = 6;
     private const uint Udp = 17;
 
-    [FeatureTheory("FEAT-20", "FEAT-20-015")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-015")]
     [InlineData(SandboxDeviceType.Character, 1U, 3U, SandboxDeviceAccess.Read, true)]
     [InlineData(SandboxDeviceType.Character, 1U, 9U, SandboxDeviceAccess.ReadWrite, true)]
     [InlineData(SandboxDeviceType.Character, 1U, 3U, SandboxDeviceAccess.MakeNode, false)]
@@ -27,7 +29,9 @@ public sealed class CgroupProgramTests
         Assert.Equal(allowed ? 1UL : 0UL, BpfInterpreter.Run(program, Device(type, major, minor, access)));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-015")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-015")]
     public void Wildcard_device_rules_and_deny_all_behave_as_documented()
     {
         var anyTty = CgroupPrograms.GenerateDeviceProgram(SandboxDevicePolicy.Allow(
@@ -44,7 +48,9 @@ public sealed class CgroupProgramTests
             [new SandboxDeviceRule((SandboxDeviceType)7, 1, 3, SandboxDeviceAccess.Read)]));
     }
 
-    [FeatureTheory("FEAT-20", "FEAT-20-016")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-016")]
     [InlineData("169.254.169.254", 80, Tcp, false)]
     [InlineData("169.254.0.1", 53, Udp, false)]
     [InlineData("168.63.129.16", 80, Tcp, false)]
@@ -67,7 +73,9 @@ public sealed class CgroupProgramTests
         Assert.Equal(allowed ? 1UL : 0UL, Evaluate(policy, address, port, protocol));
     }
 
-    [FeatureTheory("FEAT-20", "FEAT-20-016")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-016")]
     [InlineData("10.1.2.3", 443, Tcp, true)]
     [InlineData("10.1.2.3", 80, Tcp, false)]
     [InlineData("10.1.2.3", 443, Udp, false)]
@@ -97,7 +105,9 @@ public sealed class CgroupProgramTests
         Assert.Equal(allowed ? 1UL : 0UL, Evaluate(policy, address, port, protocol));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-016")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-016")]
     public void Egress_rules_reject_mapped_networks_and_inverted_port_ranges()
     {
         _ = Assert.Throws<ArgumentException>(() => SandboxEgressPolicy.Create(
@@ -112,7 +122,9 @@ public sealed class CgroupProgramTests
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => SandboxEgressPolicy.Create((SandboxEgressAction)3, []));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-016")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-016")]
     public void Networks_split_into_host_order_words_and_masks()
     {
         var (v4, v4Masks) = CgroupPrograms.Split(IPNetwork.Parse("10.0.0.0/8"));
@@ -124,7 +136,9 @@ public sealed class CgroupProgramTests
         Assert.Equal([uint.MaxValue, 0xff000000U, 0U, 0U], v6Masks);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-016")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-016")]
     public void The_largest_policies_stay_within_the_instruction_limit()
     {
         var rules = Enumerable.Range(0, SandboxEgressPolicy.MaximumRules)

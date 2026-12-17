@@ -18,7 +18,9 @@ public sealed class CgroupTests
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "SandboxLauncherPath").Value!;
 
-    [FeatureFact("FEAT-20", "FEAT-20-013")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-013")]
     public void Limit_writes_are_verified_against_page_rounded_values()
     {
         var writes = SandboxCgroup.LimitWrites(
@@ -50,7 +52,9 @@ public sealed class CgroupTests
         Assert.Empty(SandboxCgroup.RequiredControllers(new SandboxCgroupLimits()));
     }
 
-    [FeatureTheory("FEAT-20", "FEAT-20-013")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-013")]
     [InlineData("")]
     [InlineData(".hidden")]
     [InlineData("a/b")]
@@ -58,7 +62,9 @@ public sealed class CgroupTests
     [InlineData("name with space")]
     public void Invalid_cgroup_names_are_rejected(string name) => Assert.ThrowsAny<ArgumentException>(() => SandboxCgroup.ValidateName(name));
 
-    [FeatureFact("FEAT-20", "FEAT-20-013")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-013")]
     public void Invalid_limits_and_options_are_rejected()
     {
         _ = Assert.ThrowsAny<ArgumentException>(() => SandboxCgroup.ValidateLimits(new SandboxCgroupLimits { MemoryMaxBytes = 0 }));
@@ -78,7 +84,9 @@ public sealed class CgroupTests
         }));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-013")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-013")]
     public void Managed_cgroups_exclude_caller_cgroups()
     {
         using var directory = new SafeFileHandle(3, ownsHandle: false);
@@ -91,7 +99,9 @@ public sealed class CgroupTests
         Assert.Equal(SandboxErrorCodes.SpecRejected, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-015", Requires = SandboxTestLane.NonRoot)]
+    [Fact(Requires = SandboxTestLane.NonRoot)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-015")]
     public void Rootless_sandboxes_cannot_request_ebpf_policies()
     {
         var builder = SandboxBuilderTests.Valid()
@@ -107,7 +117,9 @@ public sealed class CgroupTests
         Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-013")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-013")]
     public void Usage_is_read_from_cgroup_accounting_files()
     {
         var directory = Directory.CreateTempSubdirectory("mauve-sandbox-usage-");
@@ -136,7 +148,9 @@ public sealed class CgroupTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-013", Requires = SandboxTestLane.Privileged)]
+    [Fact(Requires = SandboxTestLane.Privileged)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-013")]
     public async Task Privileged_managed_cgroup_applies_limits_reports_usage_and_is_removed()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "cat /proc/self/cgroup; head -c 4194304 /dev/zero | tail -c 1 >/dev/null")
@@ -186,7 +200,9 @@ public sealed class CgroupTests
         Assert.False(Directory.Exists(path));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-013", Requires = SandboxTestLane.Privileged)]
+    [Fact(Requires = SandboxTestLane.Privileged)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-013")]
     public async Task Privileged_dispose_kills_and_drains_running_workloads()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "sleep 300 & sleep 300")
@@ -202,7 +218,9 @@ public sealed class CgroupTests
         Assert.False(Directory.Exists(path));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-015", Requires = SandboxTestLane.Privileged)]
+    [Fact(Requires = SandboxTestLane.Privileged)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-015")]
     public async Task Privileged_device_policy_denies_unlisted_devices()
     {
         var policy = SandboxDevicePolicy.Allow([new SandboxDeviceRule(SandboxDeviceType.Character, 1, 3, SandboxDeviceAccess.ReadWrite)]);
@@ -216,7 +234,9 @@ public sealed class CgroupTests
         Assert.Contains("Operation not permitted", output, StringComparison.Ordinal);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-016", Requires = SandboxTestLane.Privileged | SandboxTestLane.Bash)]
+    [Fact(Requires = SandboxTestLane.Privileged | SandboxTestLane.Bash)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-016")]
     public async Task Privileged_egress_policy_denies_matching_connects_with_eperm()
     {
         var policy = SandboxEgressPolicy.Create(

@@ -7,7 +7,7 @@ set -euo pipefail
 # LGPL relink kit, so all three compile libseccomp identically. gperf is not
 # required: the release tarball ships the generated syscall lookup table.
 usage() {
-  printf '[MF-BUILD-0001] usage: %s --source <tarball> --sha256 <hex> --cc <compiler> --output <dir> [--host <triplet>]\n' "$0" >&2
+  printf '[MS-SANDBOX-0101] usage: %s --source <tarball> --sha256 <hex> --cc <compiler> --output <dir> [--host <triplet>]\n' "$0" >&2
   exit 64
 }
 source_tarball=
@@ -34,7 +34,7 @@ if [[ -f "${stamp}" && "$(<"${stamp}")" == "${expected_stamp}" &&
   exit 0
 fi
 printf '%s  %s\n' "${sha256}" "${source_tarball}" | sha256sum -c --status - || {
-  printf '[MF-BUILD-0003] Checksum mismatch for %s.\n' "${source_tarball}" >&2
+  printf '[MS-SANDBOX-0103] Checksum mismatch for %s.\n' "${source_tarball}" >&2
   exit 65
 }
 

@@ -12,7 +12,7 @@ using Mauve.Sandbox.Protocol;
 namespace Mauve.Sandbox.Tests;
 
 /// <summary>
-/// Critical-path regression evidence for sandbox start (FEAT-11-011). Every measurement is compared with
+/// Critical-path regression evidence for sandbox start (FEAT-20-020). Every measurement is compared with
 /// the pinned <c>performance-baseline.json</c> and its explicit tolerance, and the measured values are
 /// written with environment and artifact identity to <c>artifacts/perf/mauve-sandbox-&lt;arch&gt;.json</c>.
 /// Allocation budgets are deterministic and always run; start latency needs unprivileged user
@@ -32,7 +32,9 @@ public sealed class PerformanceTests
 
     private static readonly Lock ResultsLock = new();
 
-    [FeatureFact("FEAT-11", "FEAT-11-011")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-020")]
     public void Spec_serialization_stays_within_the_allocation_baseline()
     {
         var spec = RepresentativeSpec();
@@ -53,7 +55,9 @@ public sealed class PerformanceTests
         AssertWithinBaseline("specSerializationBytesPerCall", perCall);
     }
 
-    [FeatureFact("FEAT-11", "FEAT-11-011")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-020")]
     public void Ebpf_program_generation_stays_within_the_allocation_baseline()
     {
         var device = SandboxDevicePolicy.StandardCharacterDevices;
@@ -80,7 +84,9 @@ public sealed class PerformanceTests
         AssertWithinBaseline("ebpfGenerationBytesPerPolicySet", perCall);
     }
 
-    [FeatureFact("FEAT-11", "FEAT-11-011", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-020")]
     public async Task Rootless_start_to_exit_latency_stays_within_the_baseline()
     {
         var launcher = Launcher();

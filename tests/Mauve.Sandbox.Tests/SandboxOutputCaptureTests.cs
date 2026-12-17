@@ -2,7 +2,9 @@ namespace Mauve.Sandbox.Tests;
 
 public sealed class SandboxOutputCaptureTests
 {
-    [FeatureFact("FEAT-20", "FEAT-20-019")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Capture_keeps_both_streams_within_one_limit_and_drains_excess()
     {
         var standardOutput = Enumerable.Range(0, 40_000).Select(static value => (byte)(value % 251)).ToArray();
@@ -20,7 +22,9 @@ public sealed class SandboxOutputCaptureTests
         Assert.Equal(error.Length, error.Position);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Capture_returns_complete_separate_streams_without_truncation()
     {
         using var output = new MemoryStream("out"u8.ToArray());
@@ -33,7 +37,9 @@ public sealed class SandboxOutputCaptureTests
         Assert.Equal("err"u8.ToArray(), result.StandardError.ToArray());
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Capture_reads_both_streams_concurrently()
     {
         var barrier = new ReadBarrier();
@@ -48,7 +54,9 @@ public sealed class SandboxOutputCaptureTests
         Assert.Equal("err"u8.ToArray(), result.StandardError.ToArray());
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Capture_cancellation_stops_both_readers_without_returning_a_result()
     {
         using var cancellation = new CancellationTokenSource();
@@ -69,7 +77,9 @@ public sealed class SandboxOutputCaptureTests
         Assert.True(error.CancellationObserved);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Capture_rejects_an_invalid_limit_or_shared_stream()
     {
         using var output = new MemoryStream();
@@ -83,7 +93,9 @@ public sealed class SandboxOutputCaptureTests
         Assert.Equal(0, error.Position);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Capture_propagates_read_failure_and_cancels_the_other_reader()
     {
         using var output = new FailingStream();
@@ -96,7 +108,9 @@ public sealed class SandboxOutputCaptureTests
         Assert.True(error.CancellationObserved);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Capture_preserves_read_failure_when_a_cancellation_callback_fails()
     {
         using var output = new FailingCancellationStream();
@@ -109,7 +123,9 @@ public sealed class SandboxOutputCaptureTests
         Assert.Contains(failure.Flatten().InnerExceptions, exception => exception is InvalidOperationException);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Pipe_capture_rejects_non_pipes_and_closes_transferred_handles()
     {
         using var output = File.OpenHandle("/dev/null", FileMode.Open, FileAccess.Read);

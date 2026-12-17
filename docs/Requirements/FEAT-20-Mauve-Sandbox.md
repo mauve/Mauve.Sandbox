@@ -441,16 +441,31 @@ rejection of a write-only pipe.
 **Security:** retained output is bounded and is never logged by the helper. No
 failed or cancelled capture is returned as a successful complete result.
 
+### FEAT-20-020 - Start-latency and allocation regression evidence
+
+`PerformanceTests` MUST record spec serialization and eBPF generation
+allocations plus rootless start-to-exit latency and compare each measurement
+with the committed `tests/Mauve.Sandbox.Tests/performance-baseline.json`. A
+regression beyond the recorded tolerance MUST fail the test, and each run MUST
+write `artifacts/perf/mauve-sandbox-<arch>.json`.
+
+**Acceptance:** the allocation tests run in the portable lane and fail when a
+measurement exceeds its baseline tolerance; the rootless latency test is
+lane-gated and skipped, never passed, when the rootless lane is unavailable.
+
+**Security:** the performance artifacts contain only numeric measurements and
+the architecture name; no workload path, argument or environment value is
+written.
+
 ## Metrics Impact
 
-**Instruments:** the `Mauve.Sandbox` meter adds `mauve.sandbox.launches`
-(counter, `{launch}`), `mauve.sandbox.start.duration` (histogram, `ms`),
-`mauve.sandbox.exits` (counter, `{exit}`), `mauve.sandbox.cgroup.memory.peak`
-(histogram, `By`), and `mauve.sandbox.cgroup.cpu.time` (histogram, `s`). It
-is separate from the `Mauve.Fleet` meter and the Fleet catalogue in
-`docs/metrics.md`.
+**Instruments:** `mauve.sandbox.launches`, `mauve.sandbox.start.duration`, `mauve.sandbox.exits`, `mauve.sandbox.cgroup.memory.peak`, `mauve.sandbox.cgroup.cpu.time`
 
-**Type / unit / tags / cardinality:** `mauve.sandbox.launches` has one tag,
+**Tags:** All instruments belong to the
+`Mauve.Sandbox` meter, which is independent of any consuming application's
+meters. Launches and exits are counters (`{launch}`, `{exit}`), start duration
+is a histogram in `ms`, and the cgroup peak memory and CPU time are histograms
+in `By` and `s`. `mauve.sandbox.launches` has one tag,
 `outcome`, whose values are `started`, `error`, or an `MS-SANDBOX-NNNN` code
 (bounded by the catalogue). `mauve.sandbox.exits` has one tag, `outcome`, whose
 values are `exited`, `signaled`, `seccomp`, or `unknown`. The histograms are untagged.
@@ -462,16 +477,16 @@ cgroup, the same first observation records its peak memory and CPU time once.
 
 **Continuous state:** none; no observable gauges are registered.
 
-**Privacy / security / performance:** no executable, path, argument, or
+**Privacy:** no executable, path, argument, or
 environment value is used as a tag; one increment and one record per launch,
 plus at most two cgroup records per managed-cgroup exit, read from cgroup files
 the library already owns. The output capture helper emits no metrics and does
 not log captured bytes.
 
-**Dashboards / alerts:** none defined yet; consumers MAY alert on non-`started`
+**Dashboards:** none defined yet; consumers MAY alert on non-`started`
 outcomes.
 
-**Metric tests:** `LauncherIntegrationTests.Rejected_launches_are_counted_with_their_diagnostic_code`
+**Tests:** `LauncherIntegrationTests.Rejected_launches_are_counted_with_their_diagnostic_code`
 listens to the `Mauve.Sandbox` meter and checks that a rejected launch records its
 `MS-SANDBOX` outcome. The opt-in rootless test
 `LauncherIntegrationTests.Seccomp_kill_rules_are_reported_as_seccomp_exits`
@@ -506,10 +521,8 @@ xUnit reports the test as **skipped** with the reason in the test log, so a
 skipped lane is never counted as a pass. `PerformanceTests` records spec
 serialization and eBPF generation allocations, plus rootless start-to-exit
 latency, against `tests/Mauve.Sandbox.Tests/performance-baseline.json` and
-writes `artifacts/perf/mauve-sandbox-<arch>.json` (FEAT-11-011).
-`tests/Mauve.Fleet.Tests` covers the Fleet profile
-(`FleetSandboxProfileTests`, `FleetSeccompExportTests`) and launcher source
-regression guards (`SecurityGateRegressionTests`). Root-mode creation, QEMU
+writes `artifacts/perf/mauve-sandbox-<arch>.json` (FEAT-20-020).
+`SecurityGateRegressionTests` guard the launcher source. Root-mode creation, QEMU
 seccomp (`QemuSeccompTests`), and Azure lanes are environment-gated and are not
 evidence unless they ran.
 

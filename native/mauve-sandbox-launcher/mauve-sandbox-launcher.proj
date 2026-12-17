@@ -15,10 +15,10 @@
 
   <Target Name="ValidateNativeRuntimeIdentifier">
     <Error Condition="'$(NativeRuntimeIdentifier)' != 'linux-x64' and '$(NativeRuntimeIdentifier)' != 'linux-arm64'"
-           Text="[MF-BUILD-0004] The native launcher requires linux-x64 or linux-arm64." />
+           Text="[MS-SANDBOX-0104] The native launcher requires linux-x64 or linux-arm64." />
   </Target>
 
-  <!-- Fetches the pinned libseccomp source (image/versions.env) and builds it as a static library. -->
+  <!-- Fetches the pinned libseccomp source (eng/versions.env) and builds it as a static library. -->
   <Target Name="BuildLibseccomp"
           Condition="$([MSBuild]::IsOSPlatform('Linux'))"
           DependsOnTargets="ValidateNativeRuntimeIdentifier">
@@ -29,7 +29,7 @@
           StandardErrorImportance="High">
       <Output TaskParameter="ConsoleOutput" PropertyName="LibseccompTarball" />
     </Exec>
-    <Exec Command="bash -euo pipefail -c 'source &quot;$(RepositoryRoot)image/versions.env&quot; &amp;&amp; &quot;$(RepositoryRoot)eng/build-libseccomp.sh&quot; --source &quot;$(LibseccompTarball)&quot; --sha256 &quot;%24LIBSECCOMP_SHA256&quot; --cc &quot;$(NativeCompiler)&quot; --output &quot;$(LibseccompDirectory)&quot; $(LibseccompHostArgument)'"
+    <Exec Command="bash -euo pipefail -c 'source &quot;$(RepositoryRoot)eng/versions.env&quot; &amp;&amp; &quot;$(RepositoryRoot)eng/build-libseccomp.sh&quot; --source &quot;$(LibseccompTarball)&quot; --sha256 &quot;%24LIBSECCOMP_SHA256&quot; --cc &quot;$(NativeCompiler)&quot; --output &quot;$(LibseccompDirectory)&quot; $(LibseccompHostArgument)'"
           ConsoleToMsBuild="true"
           StandardOutputImportance="Low"
           StandardErrorImportance="High" />

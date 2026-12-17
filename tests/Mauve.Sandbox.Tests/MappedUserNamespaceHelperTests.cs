@@ -6,7 +6,9 @@ namespace Mauve.Sandbox.Tests;
 [SupportedOSPlatform("linux")]
 public sealed class MappedUserNamespaceHelperTests
 {
-    [FeatureTheory("FEAT-20", "FEAT-20-004")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     [InlineData("12345:200000:65536", true)]
     [InlineData("fixture:200000:65536", true)]
     [InlineData("54321:200000:65536", false)]
@@ -84,7 +86,7 @@ public sealed class MappedUserNamespaceHelperTests
             Assert.Equal(accepted, File.Exists(Path.Combine(root, "mapping-reached")));
             if (!accepted)
             {
-                Assert.Contains("[MF-BUILD-0026]", error, StringComparison.Ordinal);
+                Assert.Contains("[MS-SANDBOX-0105]", error, StringComparison.Ordinal);
                 Assert.Contains("/etc/subgid", error, StringComparison.Ordinal);
             }
         }

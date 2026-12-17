@@ -11,7 +11,9 @@ public sealed class SandboxBuilderTests
 
     private static bool IsRoot => LibC.GetEffectiveUserId() == 0;
 
-    [FeatureFact("FEAT-20", "FEAT-20-003")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-003")]
     public void Build_requires_a_seccomp_policy()
     {
         var builder = SandboxBuilder.Create("/bin/true").WithRootFileSystem("/");
@@ -22,7 +24,9 @@ public sealed class SandboxBuilderTests
         Assert.Equal(SandboxFailureCategory.Spec, failure.Category);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-007")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-007")]
     public void Build_requires_an_unconditional_execve_allow_unless_the_default_allows()
     {
         var conditional = new SeccompPolicy(
@@ -37,7 +41,9 @@ public sealed class SandboxBuilderTests
         _ = SandboxBuilder.Create("/bin/true").WithRootFileSystem("/").WithSeccomp(DenyByDefault).Build();
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void Build_requires_a_root_file_system_in_create_mode()
     {
         var failure = Assert.Throws<SandboxException>(
@@ -46,7 +52,9 @@ public sealed class SandboxBuilderTests
         Assert.Contains("rootfs", failure.Detail, StringComparison.Ordinal);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-004")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     public void Build_rejects_missing_mandatory_namespaces_and_hostname_without_uts()
     {
         var withoutPid = Valid().WithNamespaces(SandboxNamespaces.User | SandboxNamespaces.Mount);
@@ -56,7 +64,9 @@ public sealed class SandboxBuilderTests
         Assert.Contains("UTS", Assert.Throws<SandboxException>(withoutUts.Build).Detail, StringComparison.Ordinal);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-004")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     public void Network_namespace_follows_the_network_mode()
     {
         var isolated = Valid().WithNamespaces(SandboxNamespaces.Required).Build();
@@ -66,7 +76,9 @@ public sealed class SandboxBuilderTests
         Assert.False(host.Namespaces.HasFlag(SandboxNamespaces.Network));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-004")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     public void Default_identity_matches_the_resolved_privilege()
     {
         var spec = Valid().Build();
@@ -88,7 +100,9 @@ public sealed class SandboxBuilderTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-004")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     public void Privilege_must_match_the_caller()
     {
         var mismatched = Valid().WithPrivilege(IsRoot ? SandboxPrivilege.Rootless : SandboxPrivilege.Root);
@@ -98,7 +112,9 @@ public sealed class SandboxBuilderTests
         Assert.Equal(IsRoot ? SandboxErrorCodes.SpecRejected : SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-004", Requires = SandboxTestLane.NonRoot)]
+    [Fact(Requires = SandboxTestLane.NonRoot)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     public void Rootless_accepts_the_caller_plus_subordinate_ranges_and_rejects_unsafe_maps()
     {
         var user = LibC.GetEffectiveUserId();
@@ -129,7 +145,9 @@ public sealed class SandboxBuilderTests
         Assert.Contains("network", Assert.Throws<SandboxException>(joined.Build).Detail, StringComparison.Ordinal);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-004")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     public void Root_identity_requires_explicit_consent_and_a_mapping()
     {
         var user = LibC.GetEffectiveUserId();
@@ -141,7 +159,9 @@ public sealed class SandboxBuilderTests
         Assert.Contains("not mapped", Assert.Throws<SandboxException>(unmapped.Build).Detail, StringComparison.Ordinal);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-006")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-006")]
     public void Standard_descriptors_default_to_null_devices()
     {
         var spec = Valid().Build();
@@ -152,12 +172,16 @@ public sealed class SandboxBuilderTests
         Assert.Equal(SandboxDescriptorAccess.Write, spec.Descriptors[2].Access);
     }
 
-    [FeatureTheory("FEAT-20", "FEAT-20-006")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-006")]
     [InlineData(-1)]
     [InlineData(1024)]
     public void Descriptor_targets_are_bounded(int target) => _ = Assert.ThrowsAny<ArgumentException>(() => Valid().WithDescriptor(target, SandboxDescriptor.Close()));
 
-    [FeatureFact("FEAT-20", "FEAT-20-006")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-006")]
     public void Descriptor_access_and_pipe_direction_are_validated()
     {
         _ = Assert.ThrowsAny<ArgumentException>(() => SandboxDescriptor.Null(SandboxDescriptorAccess.None));
@@ -165,24 +189,32 @@ public sealed class SandboxBuilderTests
         Assert.Equal(SandboxDescriptorAccess.Read, SandboxDescriptor.Pipe(SandboxPipeDirection.ToSandbox).Access);
     }
 
-    [FeatureTheory("FEAT-20", "FEAT-20-012")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-012")]
     [InlineData("")]
     [InlineData("1ABC")]
     [InlineData("A-B")]
     [InlineData("A=B")]
     public void Environment_names_are_validated(string name) => _ = Assert.ThrowsAny<ArgumentException>(() => Valid().WithEnvironment(name, "value"));
 
-    [FeatureTheory("FEAT-20", "FEAT-20-003")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-003")]
     [InlineData("relative/path")]
     [InlineData("/a/../b")]
     [InlineData("/a//b")]
     [InlineData("/a\nb")]
     public void Paths_must_be_absolute_and_normalized(string path) => _ = Assert.ThrowsAny<ArgumentException>(() => Valid().WithWorkingDirectory(path));
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void Mounts_cannot_target_the_root() => _ = Assert.ThrowsAny<ArgumentException>(() => SandboxMount.Tmpfs("/", 4096));
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void Root_file_system_accepts_bind_mount_restrictions()
     {
         var spec = SandboxBuilder.Create("/bin/true")
@@ -195,7 +227,9 @@ public sealed class SandboxBuilderTests
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => Valid().WithRootFileSystem("/", SandboxMountOptions.Recursive));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void Root_directory_handle_is_exclusive_and_must_remain_open()
     {
         using var root = new SafeFileHandle(0, ownsHandle: false);
@@ -213,7 +247,9 @@ public sealed class SandboxBuilderTests
             SandboxBuilder.Create("/bin/true").WithRootFileSystemHandle(root, SandboxMountOptions.None));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void Directory_handle_mount_rejects_closed_handles_and_recursive_mounts()
     {
         using var directory = new SafeFileHandle(0, ownsHandle: false);
@@ -224,7 +260,9 @@ public sealed class SandboxBuilderTests
         _ = Assert.Throws<ArgumentException>(() => SandboxMount.BindDirectoryHandle(directory, "/workspace"));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void File_handle_mount_rejects_closed_handles_and_recursive_mounts()
     {
         using var file = new SafeFileHandle(0, ownsHandle: false);
@@ -235,7 +273,9 @@ public sealed class SandboxBuilderTests
         _ = Assert.Throws<ArgumentException>(() => SandboxMount.BindFileHandle(file, "/workspace"));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public void Filesystem_mounts_validate_type_keys_parameters_and_root_exclusivity()
     {
         var mount = SandboxMount.FileSystem(
@@ -257,7 +297,9 @@ public sealed class SandboxBuilderTests
         _ = Assert.ThrowsAny<ArgumentException>(() => SandboxFileSystemParameter.Flag("lowerdir/"));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public void Filesystem_directory_parameter_requires_a_valid_handle()
     {
         using var directory = new SafeFileHandle(0, ownsHandle: false);
@@ -266,7 +308,9 @@ public sealed class SandboxBuilderTests
         _ = Assert.Throws<ArgumentException>(() => SandboxFileSystemParameter.Directory("lowerdir+", directory));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-018")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-018")]
     public void File_operation_batches_validate_directories_paths_and_operations()
     {
         using var directory = new SafeFileHandle(0, ownsHandle: false);
@@ -290,7 +334,9 @@ public sealed class SandboxBuilderTests
         _ = Assert.Throws<SandboxException>(() => SandboxFileOperationBatch.Create().Build());
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-009")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-009")]
     public void Join_mode_rejects_create_only_settings()
     {
         using var process = new SafeFileHandle(0, ownsHandle: false);
@@ -310,7 +356,9 @@ public sealed class SandboxBuilderTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-007")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-007")]
     public void Seccomp_policy_bounds_are_enforced()
     {
         _ = Assert.ThrowsAny<ArgumentException>(() => SeccompAction.Errno(4096));

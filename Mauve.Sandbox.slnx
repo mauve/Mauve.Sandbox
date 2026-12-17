@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mauve.Sandbox/Mauve.Sandbox.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Mauve.Sandbox.Tests/Mauve.Sandbox.Tests.csproj" />
+    <Project Path="tests/Mauve.Sandbox.TestSupport/Mauve.Sandbox.TestSupport.csproj" />
+  </Folder>
+</Solution>

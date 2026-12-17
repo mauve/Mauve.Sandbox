@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  FEAT-20: reusable sandbox package. It must never reference a Mauve.Fleet
-  project or package (MF-GOV-0009); dependencies are the BCL and
+  FEAT-20: reusable sandbox package. Dependencies are the BCL and
   Microsoft.Extensions.Logging.Abstractions only.
 -->
 <Project Sdk="Microsoft.NET.Sdk">
@@ -13,13 +12,25 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <IsAotCompatible>true</IsAotCompatible>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <PackageId>Mauve.Sandbox</PackageId>
+        <Description>A Linux process sandbox with a pinned, verified native launcher, seccomp, Landlock, cgroup and eBPF policy support.</Description>
+        <Authors>mauve</Authors>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageProjectUrl>https://mauve.github.io/Mauve.Sandbox/</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/mauve/Mauve.Sandbox</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageTags>sandbox;linux;seccomp;landlock;cgroups;aot</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <IncludeSymbols>true</IncludeSymbols>
+        <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+        <EmbedUntrackedSources>true</EmbedUntrackedSources>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
-        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers"
-                          Version="5.6.0"
-                          PrivateAssets="all" />
-        <AdditionalFiles Include="..\..\BannedSymbols.txt" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    </ItemGroup>
+    <ItemGroup>
+        <None Include="README.md" Pack="true" PackagePath="/" />
+        <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Mauve.Sandbox.Tests" />
@@ -86,6 +97,17 @@
                   Link="runtimes/%(_MauveSandboxLauncher.Rid)/native/mauve-sandbox-launcher"
                   CopyToOutputDirectory="PreserveNewest"
                   CopyToPublishDirectory="PreserveNewest" />
+        </ItemGroup>
+    </Target>
+
+    <!-- The package carries every supplied launcher so consumers get the same pinned binaries the digests were computed from. -->
+    <Target Name="AddMauveSandboxLaunchersToPackage"
+            BeforeTargets="_GetPackageFiles"
+            DependsOnTargets="CollectMauveSandboxLaunchers">
+        <ItemGroup>
+            <None Include="@(_MauveSandboxLauncher)"
+                  Pack="true"
+                  PackagePath="runtimes/%(_MauveSandboxLauncher.Rid)/native/" />
         </ItemGroup>
     </Target>
 

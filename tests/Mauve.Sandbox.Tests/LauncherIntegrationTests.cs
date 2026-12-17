@@ -20,7 +20,9 @@ public sealed class LauncherIntegrationTests
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "SandboxLauncherPath").Value!;
 
-    [FeatureFact("FEAT-20", "FEAT-20-007")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-007")]
     public async Task Seccomp_export_renders_the_policy_for_the_native_architecture()
     {
         var policy = new SeccompPolicy(
@@ -47,7 +49,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(0, bpf.Length % 8);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-007")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-007")]
     public async Task Policy_only_seccomp_export_needs_no_full_spec()
     {
         var policy = new SeccompPolicy(
@@ -61,7 +65,9 @@ public sealed class LauncherIntegrationTests
         Assert.Contains("KILL_PROCESS", pfc, StringComparison.Ordinal);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-007")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-007")]
     public async Task Unknown_mandatory_syscalls_fail_closed_with_a_spec_failure()
     {
         var policy = new SeccompPolicy(
@@ -76,7 +82,9 @@ public sealed class LauncherIntegrationTests
         Assert.Contains("no_such_syscall_for_tests", failure.Detail, StringComparison.Ordinal);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-010")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-010")]
     public async Task Rejected_launches_are_counted_with_their_diagnostic_code()
     {
         var outcomes = new System.Collections.Concurrent.ConcurrentBag<string>();
@@ -110,7 +118,9 @@ public sealed class LauncherIntegrationTests
         Assert.Contains(SandboxErrorCodes.SpecRejected, outcomes);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task Root_directory_handle_rejects_a_regular_file_before_namespaces()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -125,7 +135,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.NonRoot)]
+    [Fact(Requires = SandboxTestLane.NonRoot)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task Root_directory_handle_fails_closed_for_rootless_launches()
     {
         using var root = OpenDirectory(Path.GetTempPath());
@@ -139,7 +151,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task Directory_handle_mount_rejects_a_regular_file_before_namespaces()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -153,7 +167,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task File_handle_mount_rejects_a_directory_before_namespaces()
     {
         using var directory = OpenDirectory(Path.GetTempPath());
@@ -167,7 +183,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public async Task Filesystem_directory_parameter_rejects_a_regular_file_before_namespaces()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -182,7 +200,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public async Task Root_filesystem_directory_parameter_rejects_a_regular_file_before_namespaces()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -198,7 +218,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxStage.Descriptors, failure.Stage);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017", Requires = SandboxTestLane.NonRoot)]
+    [Fact(Requires = SandboxTestLane.NonRoot)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public async Task Filesystem_directory_parameters_fail_closed_for_rootless_launches()
     {
         using var directory = OpenDirectory(Path.GetTempPath());
@@ -212,7 +234,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017", Requires = SandboxTestLane.Privileged)]
+    [Fact(Requires = SandboxTestLane.Privileged)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public async Task Filesystem_directory_parameters_survive_source_path_replacement()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -273,7 +297,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017", Requires = SandboxTestLane.Privileged)]
+    [Fact(Requires = SandboxTestLane.Privileged)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public async Task Root_filesystem_mount_accepts_directory_parameters()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -324,7 +350,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.NonRoot)]
+    [Fact(Requires = SandboxTestLane.NonRoot)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task Directory_handle_mount_fails_closed_for_rootless_launches()
     {
         using var directory = OpenDirectory(Path.GetTempPath());
@@ -337,7 +365,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.NonRoot)]
+    [Fact(Requires = SandboxTestLane.NonRoot)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task File_handle_mount_fails_closed_for_rootless_launches()
     {
         using var file = File.OpenHandle(LauncherPath, FileMode.Open, FileAccess.Read);
@@ -350,7 +380,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxErrorCodes.Unsupported, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Privileged)]
+    [Fact(Requires = SandboxTestLane.Privileged)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task File_handle_mount_survives_path_replacement_and_is_read_only()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -397,7 +429,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Privileged)]
+    [Fact(Requires = SandboxTestLane.Privileged)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task Directory_handle_mount_survives_path_replacement_and_is_read_only()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -446,7 +480,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Privileged | SandboxTestLane.DescriptorMountFixture)]
+    [Fact(Requires = SandboxTestLane.Privileged | SandboxTestLane.DescriptorMountFixture)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task Descriptor_mounts_do_not_inherit_nested_mounts()
     {
         var fixture = Environment.GetEnvironmentVariable("MAUVE_SANDBOX_DESCRIPTOR_MOUNT_FIXTURE")!;
@@ -477,7 +513,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Privileged)]
+    [Fact(Requires = SandboxTestLane.Privileged)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task Root_directory_handle_survives_path_replacement_and_applies_read_only()
     {
         var shell = Environment.GetEnvironmentVariable("MAUVE_E2E_SANDBOX_SHELL") ?? "/usr/bin/busybox";
@@ -522,7 +560,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-001")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-001")]
     public async Task Launcher_with_a_mismatched_digest_is_never_executed()
     {
         var launcher = new SandboxLauncher(LauncherPath, new byte[32]);
@@ -533,7 +573,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxErrorCodes.LauncherVerificationFailed, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-001")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-001")]
     public async Task Build_embedded_default_pin_is_the_deployed_runtime_launcher()
     {
         var runtimeIdentifier = SandboxLauncher.NormalizeRuntimeIdentifier(RuntimeInformation.RuntimeIdentifier, RuntimeInformation.ProcessArchitecture);
@@ -561,7 +603,9 @@ public sealed class LauncherIntegrationTests
         Assert.NotEmpty(pfc);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-001")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-001")]
     public void Default_pin_selects_the_runtime_launcher_for_the_runtime_identifier()
     {
         var digest = new string('a', 64);
@@ -572,7 +616,9 @@ public sealed class LauncherIntegrationTests
         Assert.Null(SandboxLauncher.ResolveDefault("linux-x64", "/opt/app/", string.Empty));
     }
 
-    [FeatureTheory("FEAT-20", "FEAT-20-001")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-001")]
     [InlineData("linux-x64", Architecture.X64, "linux-x64")]
     [InlineData("linux-arm64", Architecture.Arm64, "linux-arm64")]
     [InlineData("linux-musl-x64", Architecture.X64, "linux-musl-x64")]
@@ -584,7 +630,9 @@ public sealed class LauncherIntegrationTests
     public void Runtime_identifier_selects_the_glibc_or_musl_launcher(string runtimeIdentifier, Architecture architecture, string? expected) =>
         Assert.Equal(expected, SandboxLauncher.NormalizeRuntimeIdentifier(runtimeIdentifier, architecture));
 
-    [FeatureFact("FEAT-20", "FEAT-20-001")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-001")]
     public void Missing_default_pin_fails_closed()
     {
         var failure = Assert.Throws<SandboxException>(() => SandboxLauncher.RequireDefault(null));
@@ -592,7 +640,9 @@ public sealed class LauncherIntegrationTests
         Assert.Equal(SandboxErrorCodes.DefaultLauncherUnavailable, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-004", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     public async Task Rootless_sandbox_runs_a_workload_with_piped_output()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "echo out; echo err >&2; exit 7")
@@ -619,7 +669,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-004", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     public async Task Rootless_sandbox_installs_subordinate_id_ranges_through_the_mapping_helpers()
     {
         var user = LibC.GetEffectiveUserId();
@@ -656,7 +708,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-004", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-004")]
     public async Task Rootless_sandbox_rejects_a_range_outside_the_subordinate_allocation()
     {
         var user = LibC.GetEffectiveUserId();
@@ -705,7 +759,9 @@ public sealed class LauncherIntegrationTests
         throw new InvalidOperationException($"{file} has no allocation of at least 65535 ids for {name}; the rootless lane requires one.");
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Rootless_capture_drains_both_workload_pipes_after_the_limit()
     {
         var spec = SandboxBuilderTests.Valid(
@@ -737,7 +793,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Rootless_capture_cancels_pending_pipe_reads_and_closes_handles()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "read value || :")
@@ -767,7 +825,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-019", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-019")]
     public async Task Rootless_capture_rejects_a_pipe_write_handle()
     {
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "read value || :")
@@ -792,7 +852,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public async Task Rootless_bind_root_applies_mount_restrictions()
     {
         var spec = SandboxBuilder.Create("/bin/sh", "/bin/sh", "-c", "awk '$5==\"/\" { print $6; exit }' /proc/self/mountinfo")
@@ -815,7 +877,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-008", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-008")]
     public async Task Disposing_a_suspended_sandbox_aborts_without_exec()
     {
         var marker = Path.Combine(Path.GetTempPath(), $"mauve-sandbox-{Guid.NewGuid():N}");
@@ -829,7 +893,9 @@ public sealed class LauncherIntegrationTests
         Assert.False(File.Exists(marker));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-007", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-007")]
     public async Task Seccomp_errno_rules_apply_to_the_workload()
     {
         var policy = new SeccompPolicy(SeccompAction.Allow, [new SeccompRule("mkdir", SeccompAction.Errno(1), optional: true), new SeccompRule("mkdirat", SeccompAction.Errno(1))]);
@@ -851,7 +917,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-010", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-010")]
     public async Task Seccomp_kill_rules_are_reported_as_seccomp_exits()
     {
         var outcomes = new System.Collections.Concurrent.ConcurrentBag<string>();
@@ -897,7 +965,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-018", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-018")]
     public async Task Rootless_file_operations_apply_bounded_batch()
     {
         var root = Path.Combine("artifacts", "sandbox-tests", Guid.NewGuid().ToString("N"));
@@ -942,7 +1012,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-018", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-018")]
     public async Task Rootless_file_operations_assign_mapped_subordinate_owners()
     {
         var user = LibC.GetEffectiveUserId();
@@ -976,7 +1048,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017", Requires = SandboxTestLane.Rootless)]
+    [Fact(Requires = SandboxTestLane.Rootless)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public async Task Rootless_overlay_root_mount_runs_a_workload()
     {
         var root = Path.Combine("artifacts", "sandbox-overlay", Guid.NewGuid().ToString("N"));
@@ -1022,7 +1096,9 @@ public sealed class LauncherIntegrationTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-018", Requires = SandboxTestLane.Privileged)]
+    [Fact(Requires = SandboxTestLane.Privileged)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-018")]
     public async Task Privileged_file_operations_create_device_and_chown()
     {
         var root = Path.Combine("artifacts", "sandbox-privileged-file-ops", Guid.NewGuid().ToString("N"));

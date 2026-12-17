@@ -9,7 +9,9 @@ namespace Mauve.Sandbox.Tests;
 
 public sealed class ProtocolTests
 {
-    [FeatureFact("FEAT-20", "FEAT-20-002")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-002")]
     public void Spec_records_follow_the_launcher_order_and_layout()
     {
         var spec = SandboxBuilderTests.Valid()
@@ -49,7 +51,9 @@ public sealed class ProtocolTests
         Assert.Equal(128UL, SpecRecords.U64(limit, 16));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void Root_file_system_options_serialize_as_rootfs_flags()
     {
         var spec = SandboxBuilder.Create("/bin/true")
@@ -64,7 +68,9 @@ public sealed class ProtocolTests
         Assert.Equal("/", SpecRecords.Text(root, 4));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void Root_directory_handle_is_sent_by_descriptor_index()
     {
         using var root = new SafeFileHandle(0, ownsHandle: false);
@@ -84,7 +90,9 @@ public sealed class ProtocolTests
         Assert.DoesNotContain(records, record => record.Tag == (ushort)SpecTag.RootFileSystem);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void Directory_handle_mount_is_sent_by_descriptor_index()
     {
         using var directory = new SafeFileHandle(0, ownsHandle: false);
@@ -102,7 +110,9 @@ public sealed class ProtocolTests
         Assert.Equal("/workspace", Encoding.UTF8.GetString(mount, 32, 10));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-005")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-005")]
     public void File_handle_mount_is_sent_by_descriptor_index()
     {
         using var file = new SafeFileHandle(0, ownsHandle: false);
@@ -120,7 +130,9 @@ public sealed class ProtocolTests
         Assert.Equal("/workspace", Encoding.UTF8.GetString(mount, 32, 10));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public void Filesystem_directory_parameter_passes_a_descriptor_index()
     {
         using var directory = new SafeFileHandle(0, ownsHandle: false);
@@ -140,7 +152,9 @@ public sealed class ProtocolTests
         Assert.Equal(0U, SpecRecords.U32(mount, parameterOffset + 12 + "lowerdir+".Length));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-006")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-006")]
     public void Passed_descriptors_are_indexed_once_and_referenced_by_their_records()
     {
         using var shared = new SafeFileHandle(0, ownsHandle: false);
@@ -170,7 +184,9 @@ public sealed class ProtocolTests
         Assert.Equal(0U, SpecRecords.U32(descriptors[2], 12));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-017")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-017")]
     public void Filesystem_mounts_serialize_parameters_in_order()
     {
         var spec = SandboxBuilder.Create("/bin/true")
@@ -196,7 +212,9 @@ public sealed class ProtocolTests
         Assert.Contains("lowerdir+", Encoding.UTF8.GetString(root), StringComparison.Ordinal);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-018")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-018")]
     public void File_operation_batches_serialize_mode_directories_and_operations()
     {
         using var directory = new SafeFileHandle(0, ownsHandle: false);
@@ -219,7 +237,9 @@ public sealed class ProtocolTests
         Assert.Equal("file", SpecRecords.Text(operation, 48));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-007")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-007")]
     public void Seccomp_rules_serialize_actions_predicates_and_names()
     {
         var policy = new SeccompPolicy(
@@ -253,7 +273,9 @@ public sealed class ProtocolTests
         Assert.Equal(LauncherProtocol.SeccompRuleOptional, SpecRecords.U32(rules[2], 8));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-002")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-002")]
     public void Oversized_specs_are_rejected_before_spawn()
     {
         var builder = SandboxBuilderTests.Valid();
@@ -268,7 +290,9 @@ public sealed class ProtocolTests
         Assert.Equal(SandboxErrorCodes.SpecRejected, failure.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-002")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-002")]
     public void Control_messages_are_framed_and_versioned()
     {
         var valid = Message(MessageType.Executed, []);
@@ -286,7 +310,9 @@ public sealed class ProtocolTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-002")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-002")]
     public void Only_ready_and_notify_messages_may_carry_a_descriptor()
     {
         using var stray = new SafeFileHandle(0, ownsHandle: false);
@@ -296,7 +322,9 @@ public sealed class ProtocolTests
         Assert.Same(stray, ControlChannel.Parse(Message(MessageType.Ready, new byte[8]), stray).Descriptor);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-002")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-002")]
     public void Failures_decode_stage_errno_category_and_bounded_detail()
     {
         var detail = "mount /proc"u8.ToArray();
@@ -318,7 +346,9 @@ public sealed class ProtocolTests
         Assert.Equal(SandboxErrorCodes.ProtocolViolation, truncated.Code);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-008")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-008")]
     public void Wait_status_decodes_exit_codes_signals_and_usage()
     {
         var exited = SandboxProcess.DecodeWaitStatus(3 << 8, 1500, 2500, 4096);
@@ -335,7 +365,9 @@ public sealed class ProtocolTests
         Assert.Equal(31, dumped.Signal);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-001")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-001")]
     public void Elf_validation_accepts_only_native_64_bit_executables()
     {
         var header = new byte[20];
@@ -365,7 +397,9 @@ public sealed class ProtocolTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-011")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-011")]
     public void Diagnostic_catalogue_is_complete_and_stable()
     {
         var codes = SandboxErrorCodes.Definitions.Select(definition => definition.Code).ToArray();

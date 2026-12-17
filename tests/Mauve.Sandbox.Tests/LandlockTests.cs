@@ -16,7 +16,9 @@ public sealed class LandlockTests
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "SandboxLauncherPath").Value!;
 
-    [FeatureFact("FEAT-20", "FEAT-20-014")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-014")]
     public void Rules_must_grant_only_handled_rights()
     {
         _ = Assert.Throws<ArgumentException>(() => LandlockPolicy.Create(
@@ -39,7 +41,9 @@ public sealed class LandlockTests
             paths: Enumerable.Range(0, 65).Select(index => new LandlockPathRule($"/p{index}", LandlockFileSystemAccess.WriteFile))));
     }
 
-    [FeatureTheory("FEAT-20", "FEAT-20-014")]
+    [Theory]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-014")]
     [InlineData(LandlockFileSystemAccess.AbiVersion1, LandlockNetworkAccess.None, LandlockScopes.None, 1)]
     [InlineData(LandlockFileSystemAccess.Refer, LandlockNetworkAccess.None, LandlockScopes.None, 2)]
     [InlineData(LandlockFileSystemAccess.Truncate, LandlockNetworkAccess.None, LandlockScopes.None, 3)]
@@ -49,7 +53,9 @@ public sealed class LandlockTests
     public void Required_abi_tracks_the_newest_handled_right(
         LandlockFileSystemAccess fileSystem, LandlockNetworkAccess network, LandlockScopes scopes, int expected) => Assert.Equal(expected, LandlockPolicy.Create(fileSystem, network, scopes).RequiredAbiVersion);
 
-    [FeatureFact("FEAT-20", "FEAT-20-014")]
+    [Fact]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-014")]
     public void Landlock_records_carry_the_kernel_bits()
     {
         var policy = LandlockPolicy.Create(
@@ -77,7 +83,9 @@ public sealed class LandlockTests
         Assert.Equal(443UL, SpecRecords.U64(port, 8));
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-014", Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock)]
+    [Fact(Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-014")]
     public async Task Landlock_restricts_writes_to_granted_paths()
     {
         var policy = LandlockPolicy.Create(
@@ -107,7 +115,9 @@ public sealed class LandlockTests
         }
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-014", Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock)]
+    [Fact(Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-014")]
     public async Task Missing_required_landlock_paths_fail_the_launch()
     {
         var policy = LandlockPolicy.Create(
@@ -120,7 +130,9 @@ public sealed class LandlockTests
         Assert.Equal(SandboxStage.Landlock, failure.Stage);
     }
 
-    [FeatureFact("FEAT-20", "FEAT-20-014", Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock | SandboxTestLane.Bash)]
+    [Fact(Requires = SandboxTestLane.Rootless | SandboxTestLane.Landlock | SandboxTestLane.Bash)]
+    [Feature("FEAT-20")]
+    [Requirement("FEAT-20-014")]
     public async Task Network_rules_fail_closed_or_deny_unlisted_ports()
     {
         var policy = LandlockPolicy.Create(
