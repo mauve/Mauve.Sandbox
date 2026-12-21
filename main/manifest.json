@@ -659,7 +659,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Mauve.Sandbox.SandboxNamespaces",
-      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxNamespaces.yml\" sourcestartlinenumber=\"1\">Namespaces created for the sandbox. User, mount, and pid are mandatory in create mode.</p>\n"
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.SandboxNamespaces.yml\" sourcestartlinenumber=\"1\">Namespaces created for the sandbox. User, mount, and pid are mandatory for ordinary workloads.</p>\n"
     },
     {
       "type": "ManagedReference",

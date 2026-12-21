@@ -54,7 +54,7 @@ Landlock, cgroups v2 and eBPF. It needs no container engine.
 - Feature overview: [FEATURES.md](https://mauve.github.io/Mauve.Sandbox/main/FEATURES.md)
 - Changelog: [CHANGELOG.md](https://mauve.github.io/Mauve.Sandbox/main/CHANGELOG.md)
 - Diagnostic codes: [docs/ERROR_CODES.md](https://mauve.github.io/Mauve.Sandbox/main/docs/ERROR_CODES.md)
-- Requirements: [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/Requirements/FEAT-20-Mauve-Sandbox.md)
+- Requirements: [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/docs/Requirements/FEAT-20-Mauve-Sandbox.md)
 
 ## Install
 
@@ -85,7 +85,7 @@ await using var sandbox = await launcher.StartAsync(spec);
 var status = await sandbox.WaitForExitAsync();
 ```
 
-The [package README](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/src/Mauve.Sandbox/README.md) covers seccomp, Landlock,
+The [package README](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/src/Mauve.Sandbox/README.md) covers seccomp, Landlock,
 managed cgroups, descriptors, file operations, launcher pinning and rootless
 identity maps in depth.
 
@@ -100,14 +100,14 @@ dotnet test Mauve.Sandbox.slnx -c Release --no-build
 ```
 
 Rootless, privileged and QEMU lanes are environment-gated and reported as
-skipped when unavailable; see [docs/validation-targets.md](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/validation-targets.md)
-and [docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/validation-gaps.md). Contributions: see
-[CONTRIBUTING.md](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/RELEASING.md).
+skipped when unavailable; see [docs/validation-targets.md](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/docs/validation-targets.md)
+and [docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/docs/validation-gaps.md). Contributions: see
+[CONTRIBUTING.md](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/docs/RELEASING.md).
 
 ## License
 
-MIT, see [LICENSE](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/LICENSE). The launcher statically links libseccomp
-(LGPL-2.1); see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
+MIT, see [LICENSE](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/LICENSE). The launcher statically links libseccomp
+(LGPL-2.1); see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
 
 ---
 
@@ -116,11 +116,11 @@ Source: FEATURES.md
 # Mauve.Sandbox features
 
 This guide is the feature overview for Mauve.Sandbox. Each section names the
-owning requirement in [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/Requirements/FEAT-20-Mauve-Sandbox.md) and
+owning requirement in [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/docs/Requirements/FEAT-20-Mauve-Sandbox.md) and
 its evidence status. **IMPLEMENTED** items are covered by portable tests;
 **PROTECTED/ENVIRONMENT-GATED** items are evidence only where the named lane
 ran; **PLANNED** items do not exist yet. See
-[docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/validation-gaps.md) for per-requirement evidence.
+[docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/docs/validation-gaps.md) for per-requirement evidence.
 Installation is described in the [README](https://mauve.github.io/Mauve.Sandbox/main/index.md#install); every diagnostic
 is listed in [ERROR_CODES.md](https://mauve.github.io/Mauve.Sandbox/main/docs/ERROR_CODES.md).
 
@@ -148,7 +148,7 @@ FEAT-20-002). Per-RID pins are embedded at build time for `linux-x64`,
 `linux-arm64`, `linux-musl-x64` and `linux-musl-arm64`. **IMPLEMENTED**;
 cross-built launchers for RIDs other than the build host and NuGet packaging
 with the `runtimes/<rid>/native` layout are **PLANNED** (see the
-[release status](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/RELEASING.md)).
+[release status](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/docs/RELEASING.md)).
 
 ## Choose privilege, namespaces and identity
 
@@ -203,7 +203,7 @@ tracked as performance evidence (FEAT-20-020). **IMPLEMENTED.**
 - Linux 6.8 or newer and cgroup v2 only; no other operating systems.
 - Rootless eBPF device and egress policies are rejected.
 - The LGPL-2.1 relink kit for the statically linked libseccomp is **PLANNED**;
-  see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/c37b907e69f6144f271cc9beb6baee16358c9350/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
+  see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/a357a6c129a7bbe95403e26c9a35c77e16daf8d2/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
 - Seccomp user-notification supervision helpers are **PLANNED**.
 
 ---
@@ -258,6 +258,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-21
+
+### Added
+
+- An explicit trusted rootless host mode for nested sandboxes, allowing group
+  changes and optional PID-namespace sharing.
 
 ## [0.1.0] - 2026-12-17
 
@@ -1105,6 +1112,14 @@ Configures descriptor 1 inside the sandbox.
 
 ```csharp
 public SandboxBuilder WithStandardOutput(SandboxDescriptor descriptor)
+```
+
+#### WithTrustedNamespaceHost()
+
+Configures a trusted rootless namespace host, not an untrusted workload. Inherited supplementary
+
+```csharp
+public SandboxBuilder WithTrustedNamespaceHost()
 ```
 
 #### WithWorkingDirectory(string)
@@ -3528,7 +3543,7 @@ Apply the operation recursively where Linux supports it.
 
 ## Enum SandboxNamespaces
 
-Namespaces created for the sandbox. User, mount, and pid are mandatory in create mode.
+Namespaces created for the sandbox. User, mount, and pid are mandatory for ordinary workloads.
 
 ```csharp
 [Flags]
@@ -4233,6 +4248,14 @@ The seccomp policy compiled by the launcher.
 
 ```csharp
 public SeccompPolicy Seccomp { get; }
+```
+
+#### TrustedNamespaceHost
+
+Whether the workload is an explicitly trusted namespace host.
+
+```csharp
+public bool TrustedNamespaceHost { get; }
 ```
 
 #### UserId
