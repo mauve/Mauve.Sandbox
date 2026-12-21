@@ -1298,7 +1298,7 @@ static void validate_spec(void)
     if ((spec.capability_flags & ~MS_CAPABILITIES_AMBIENT) != 0 ||
         (spec.executable_flags & ~MS_EXECUTABLE_PATH_SEARCH) != 0 ||
         (spec.rootfs_flags & ~(uint32_t)(MS_ROOTFS_READONLY | MS_ROOTFS_NOSUID | MS_ROOTFS_NODEV | MS_ROOTFS_NOEXEC)) != 0 ||
-        (spec.identity_flags & ~MS_IDENTITY_ALLOW_ROOT) != 0) {
+        (spec.identity_flags & ~(uint32_t)(MS_IDENTITY_ALLOW_ROOT | MS_IDENTITY_TRUSTED_NAMESPACE_HOST)) != 0) {
         reject_spec("unknown flags");
     }
     if (spec.working_directory == NULL) {
@@ -1312,6 +1312,11 @@ static void validate_spec(void)
     }
     if ((spec.uid == 0 || spec.gid == 0) && (spec.identity_flags & MS_IDENTITY_ALLOW_ROOT) == 0) {
         reject_spec("sandbox root identity was not allowed");
+    }
+    if ((spec.identity_flags & MS_IDENTITY_TRUSTED_NAMESPACE_HOST) != 0 &&
+        (spec.privilege != MS_PRIVILEGE_ROOTLESS || is_join_mode() || spec.uid != 0 || spec.gid != 0 ||
+         spec.uid_map_count < 2 || spec.gid_map_count < 2)) {
+        reject_spec("a trusted namespace host requires rootless root identity and multiple uid and gid maps");
     }
     const uint32_t known_namespaces = MS_NS_USER | MS_NS_MOUNT | MS_NS_PID | MS_NS_NET | MS_NS_IPC |
                                       MS_NS_UTS | MS_NS_CGROUP | MS_NS_TIME;
@@ -1368,9 +1373,12 @@ static void validate_spec(void)
         if (roots != 1U || (spec.rootfs != NULL && !valid_absolute_path(spec.rootfs))) {
             reject_spec("exactly one root filesystem path, descriptor, or mount is required");
         }
-        if ((spec.namespaces & (MS_NS_USER | MS_NS_MOUNT | MS_NS_PID)) !=
-            (MS_NS_USER | MS_NS_MOUNT | MS_NS_PID)) {
-            reject_spec("user, mount, and pid namespaces are mandatory");
+        uint32_t required = MS_NS_USER | MS_NS_MOUNT;
+        if ((spec.identity_flags & MS_IDENTITY_TRUSTED_NAMESPACE_HOST) == 0) {
+            required |= MS_NS_PID;
+        }
+        if ((spec.namespaces & required) != required) {
+            reject_spec("required namespaces are missing");
         }
         if (((spec.namespaces & MS_NS_NET) != 0) != (spec.network_mode == MS_NETWORK_ISOLATED)) {
             reject_spec("the net namespace flag must match the network mode");
@@ -2045,7 +2053,9 @@ static void map_user_namespace(pid_t target)
 {
     set_stage(MS_STAGE_ID_MAP);
     char mapping[MAX_ID_MAPS * 40U];
-    write_process_file(target, "setgroups", "deny");
+    if ((spec.identity_flags & MS_IDENTITY_TRUSTED_NAMESPACE_HOST) == 0) {
+        write_process_file(target, "setgroups", "deny");
+    }
     if (running_as_root || (spec.uid_map_count == 1 && spec.gid_map_count == 1)) {
         format_id_map(spec.uid_maps, spec.uid_map_count, mapping, sizeof(mapping));
         write_process_file(target, "uid_map", mapping);
@@ -3494,7 +3504,8 @@ static void make_pipe(int descriptors[2])
 
 static int unshare_flags(void)
 {
-    int flags = CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWPID;
+    int flags = CLONE_NEWUSER | CLONE_NEWNS;
+    if ((spec.namespaces & MS_NS_PID) != 0) flags |= CLONE_NEWPID;
     if ((spec.namespaces & MS_NS_NET) != 0) flags |= CLONE_NEWNET;
     if ((spec.namespaces & MS_NS_IPC) != 0) flags |= CLONE_NEWIPC;
     if ((spec.namespaces & MS_NS_UTS) != 0) flags |= CLONE_NEWUTS;
@@ -3575,6 +3586,9 @@ static _Noreturn void run_setup(int namespace_write, int mapping_read)
     if (count != (ssize_t)sizeof(acknowledged)) {
         errno = EPERM;
         fail("user namespace mapping was not installed");
+    }
+    if ((spec.identity_flags & MS_IDENTITY_TRUSTED_NAMESPACE_HOST) != 0 && setgroups(0, NULL) != 0) {
+        fail("clear supplementary groups in mapped namespace");
     }
     if ((spec.barriers & MS_BARRIER_AFTER_NAMESPACES) != 0) {
         await_barrier(MS_BARRIER_AFTER_NAMESPACES, getpid());

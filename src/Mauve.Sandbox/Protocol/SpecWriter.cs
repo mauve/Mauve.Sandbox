@@ -168,7 +168,8 @@ internal sealed class SpecWriter
         {
             Put(span, 0, spec.UserId);
             Put(span, 4, spec.GroupId);
-            Put(span, 8, spec.AllowRootIdentity ? LauncherProtocol.IdentityAllowRoot : 0);
+            Put(span, 8, (spec.AllowRootIdentity ? LauncherProtocol.IdentityAllowRoot : 0) |
+                (spec.TrustedNamespaceHost ? LauncherProtocol.IdentityTrustedNamespaceHost : 0));
         });
 
         var capabilities = 0UL;

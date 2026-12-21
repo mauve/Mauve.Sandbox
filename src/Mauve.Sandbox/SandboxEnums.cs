@@ -13,7 +13,7 @@ public enum SandboxPrivilege
     Rootless = 2,
 }
 
-/// <summary>Namespaces created for the sandbox. User, mount, and pid are mandatory in create mode.</summary>
+/// <summary>Namespaces created for the sandbox. User, mount, and pid are mandatory for ordinary workloads.</summary>
 [Flags]
 public enum SandboxNamespaces
 {

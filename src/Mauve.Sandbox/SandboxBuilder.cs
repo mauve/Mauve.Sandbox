@@ -65,6 +65,8 @@ public sealed class SandboxBuilder
 
     internal bool AllowRootIdentityValue { get; private set; }
 
+    internal bool TrustedNamespaceHostValue { get; private set; }
+
     internal HashSet<SandboxCapability> CapabilitiesValue { get; } = [];
 
     internal bool AmbientCapabilitiesValue { get; private set; }
@@ -201,6 +203,16 @@ public sealed class SandboxBuilder
         GroupIdValue = groupId;
         AllowRootIdentityValue = allowRoot;
         _identityConfigured = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Configures a trusted rootless namespace host, not an untrusted workload. Inherited supplementary
+    /// groups are cleared and group changes remain possible; a PID namespace is not required.
+    /// </summary>
+    public SandboxBuilder WithTrustedNamespaceHost()
+    {
+        TrustedNamespaceHostValue = true;
         return this;
     }
 
@@ -556,6 +568,13 @@ public sealed class SandboxBuilder
 
     private void Validate(SandboxPrivilege privilege, uint effectiveUser, uint effectiveGroup)
     {
+        if (TrustedNamespaceHostValue &&
+            (privilege != SandboxPrivilege.Rootless || JoinProcessValue is not null ||
+             UserIdValue != 0 || GroupIdValue != 0 || UserIdMapsValue.Count < 2 || GroupIdMapsValue.Count < 2))
+        {
+            throw Reject("a trusted namespace host requires rootless root identity and multiple uid and gid maps");
+        }
+
         if (SeccompValue is null)
         {
             throw Reject("a seccomp policy is required");
@@ -632,9 +651,14 @@ public sealed class SandboxBuilder
             throw Reject("the root filesystem handle is invalid");
         }
 
-        if ((NamespacesValue & SandboxNamespaces.Required) != SandboxNamespaces.Required)
+        var requiredNamespaces = TrustedNamespaceHostValue
+            ? SandboxNamespaces.User | SandboxNamespaces.Mount
+            : SandboxNamespaces.Required;
+        if ((NamespacesValue & requiredNamespaces) != requiredNamespaces)
         {
-            throw Reject("user, mount, and pid namespaces are mandatory");
+            throw Reject(TrustedNamespaceHostValue
+                ? "user and mount namespaces are mandatory"
+                : "user, mount, and pid namespaces are mandatory");
         }
 
         if (HostnameValue is not null && (NamespacesValue & SandboxNamespaces.Uts) == 0)
