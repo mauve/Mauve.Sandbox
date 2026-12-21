@@ -267,26 +267,17 @@ public sealed class SandboxOutputCaptureTests
 #pragma warning disable CA2025 // Capture owns the handles and is awaited in the finally block.
         var capture = SandboxOutputCapture.StreamPipesAsync(Pipes(outputHandle, errorHandle), sink, cancellation.Token);
 #pragma warning restore CA2025
-        var cancelled = false;
         try
         {
-            try
-            {
-                await output.WriteAsync("data"u8.ToArray(), TestContext.CancellationToken).ConfigureAwait(false);
-                await sink.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                await cancellation.CancelAsync().ConfigureAwait(false);
-                await capture.ConfigureAwait(false);
-            }
+            await output.WriteAsync("data"u8.ToArray(), TestContext.CancellationToken).ConfigureAwait(false);
+            await sink.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        finally
         {
-            cancelled = true;
+            await cancellation.CancelAsync().ConfigureAwait(false);
+            _ = await Assert.ThrowsAsync<OperationCanceledException>(() => capture).ConfigureAwait(false);
         }
 
-        Assert.IsTrue(cancelled);
         Assert.IsTrue(outputHandle.IsClosed);
         Assert.IsTrue(errorHandle.IsClosed);
     }
