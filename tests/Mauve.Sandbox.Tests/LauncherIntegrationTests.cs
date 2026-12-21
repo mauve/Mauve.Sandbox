@@ -694,13 +694,16 @@ public sealed class LauncherIntegrationTests
         var hostPidNamespace = new FileInfo("/proc/self/ns/pid").LinkTarget;
         Assert.IsNotNull(hostPidNamespace);
         var spec = SandboxBuilderTests.Valid("/bin/sh", "-c",
-                "grep '^Groups:' /proc/self/status; cat /proc/self/setgroups; readlink /proc/self/ns/pid")
+                "set -e; grep '^Groups:' /proc/self/status; cat /proc/self/setgroups; readlink /proc/self/ns/pid; " +
+                "/usr/bin/setpriv --groups 1 /bin/sh -c 'grep \"^Groups:\" /proc/self/status; " +
+                "exec /usr/bin/setpriv --clear-groups /bin/grep \"^Groups:\" /proc/self/status'")
             .WithNamespaces(SandboxNamespaces.User | SandboxNamespaces.Mount)
             .WithNetwork(SandboxNetwork.Host())
             .MapUserIds(0, user).MapUserIds(1, userStart, 65535)
             .MapGroupIds(0, group).MapGroupIds(1, groupStart, 65535)
             .WithIdentity(0, 0, allowRoot: true)
             .WithTrustedNamespaceHost()
+            .AddCapability(SandboxCapability.Setgid)
             .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
             .Build();
 
@@ -713,10 +716,12 @@ public sealed class LauncherIntegrationTests
 
             Assert.AreEqual(0, status.ExitCode);
             var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.HasCount(3, lines);
+            Assert.HasCount(5, lines);
             Assert.AreEqual("Groups:", lines[0].Trim());
             Assert.AreEqual("allow", lines[1]);
             Assert.AreEqual(hostPidNamespace, lines[2]);
+            Assert.AreSequenceEqual(["Groups:", "1"], lines[3].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            Assert.AreEqual("Groups:", lines[4].Trim());
         }
         finally
         {

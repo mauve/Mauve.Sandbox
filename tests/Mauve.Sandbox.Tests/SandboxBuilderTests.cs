@@ -155,9 +155,23 @@ public sealed class SandboxBuilderTests
     [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-004 Privilege, namespaces, and identity mapping")]
     public void Trusted_namespace_host_requires_a_multi_range_rootless_map()
     {
-        var single = Valid().WithTrustedNamespaceHost();
         var user = LibC.GetEffectiveUserId();
         var group = LibC.GetEffectiveGroupId();
+        var single = Valid()
+            .MapUserIds(0, user)
+            .MapGroupIds(0, group)
+            .WithIdentity(0, 0, allowRoot: true)
+            .WithTrustedNamespaceHost();
+        var singleUserMap = Valid()
+            .MapUserIds(0, user)
+            .MapGroupIds(0, group).MapGroupIds(1, 100000, 10)
+            .WithIdentity(0, 0, allowRoot: true)
+            .WithTrustedNamespaceHost();
+        var singleGroupMap = Valid()
+            .MapUserIds(0, user).MapUserIds(1, 100000, 10)
+            .MapGroupIds(0, group)
+            .WithIdentity(0, 0, allowRoot: true)
+            .WithTrustedNamespaceHost();
         var nonRootIdentity = Valid()
             .MapUserIds(0, user).MapUserIds(1, 100000, 10)
             .MapGroupIds(0, group).MapGroupIds(1, 100000, 10)
@@ -168,6 +182,8 @@ public sealed class SandboxBuilderTests
 
         Assert.AreEqual(SandboxErrorCodes.SpecRejected, failure.Code);
         Assert.Contains("host", failure.Detail, StringComparison.Ordinal);
+        Assert.AreEqual(SandboxErrorCodes.SpecRejected, Assert.ThrowsExactly<SandboxException>(singleUserMap.Build).Code);
+        Assert.AreEqual(SandboxErrorCodes.SpecRejected, Assert.ThrowsExactly<SandboxException>(singleGroupMap.Build).Code);
         Assert.AreEqual(SandboxErrorCodes.SpecRejected, Assert.ThrowsExactly<SandboxException>(nonRootIdentity.Build).Code);
         Assert.IsFalse(Valid().Build().TrustedNamespaceHost);
     }
