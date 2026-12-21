@@ -76,6 +76,7 @@ public sealed class SandboxSpec
         UserId = builder.UserIdValue;
         GroupId = builder.GroupIdValue;
         AllowRootIdentity = builder.AllowRootIdentityValue;
+        TrustedNamespaceHost = builder.TrustedNamespaceHostValue;
         Capabilities = [.. builder.CapabilitiesValue.Order()];
         AmbientCapabilities = builder.AmbientCapabilitiesValue;
         ResourceLimits = [.. builder.ResourceLimitsValue.Values];
@@ -126,6 +127,9 @@ public sealed class SandboxSpec
 
     /// <summary>True when running as UID or GID 0 inside the sandbox was explicitly allowed.</summary>
     public bool AllowRootIdentity { get; }
+
+    /// <summary>Whether the workload is an explicitly trusted namespace host.</summary>
+    public bool TrustedNamespaceHost { get; }
 
     /// <summary>The Linux capabilities retained for the workload.</summary>
     public IReadOnlyList<SandboxCapability> Capabilities { get; }

@@ -119,18 +119,26 @@ privileged stages.
 ### FEAT-20-004 - Privilege, namespaces, and identity mapping
 
 The builder MUST support root, rootless, and automatic privilege. User, mount,
-and PID namespaces are mandatory; network, IPC, UTS, cgroup, and time namespaces
+and PID namespaces are mandatory for ordinary workloads; network, IPC, UTS, cgroup, and time namespaces
 are configurable. Rootless mode MUST accept a map that contains the caller's
 own id exactly once as a single-id entry, optionally with further subordinate
 ranges. It MUST reject mapping host id 0, overlapping inside or outside ranges,
 and a caller id inside a larger range, and MUST reject joining a network
 namespace. A multi-entry map MUST be installed through the root-owned setuid
 `/usr/bin/newuidmap` and `/usr/bin/newgidmap` (not group/world-writable, empty
-environment) after `setgroups deny`, and the launcher MUST re-read
+environment) after `setgroups deny` by default, and the launcher MUST re-read
 `/proc/<pid>/{uid,gid}_map` and fail if it differs from the request. Ranges
 outside the caller's `/etc/subuid`/`/etc/subgid` allocation fail closed through
 the helpers. The same validation applies to file-operation mode. Unsupported
 kernel features MUST fail with `MS-SANDBOX-0004`.
+
+For a trusted nested-sandbox host, the caller MAY explicitly select
+`WithTrustedNamespaceHost()`. This mode MUST require a non-root caller, namespace
+UID and GID 0, and multiple UID and GID mapping entries. The launcher MUST use
+both distribution mapping helpers and clear inherited supplementary groups
+before running the host. This mode allows the host to change supplementary
+groups within the mapped namespace and omit the PID namespace; it MUST NOT be
+the default. User and mount namespaces remain mandatory.
 
 The development-only `eng/run-in-mapped-userns.sh` helper and rootless test
 fixtures MUST match numeric owners in both subordinate-ID files against the
@@ -143,12 +151,15 @@ Invoking the helper without a command MUST fail with `MS-SANDBOX-0101`.
 network-mode derivation, and rootless restrictions including accepted and
 rejected multi-range maps; the opt-in rootless lane runs a workload with piped
 output, installs subordinate ranges and observes them, rejects a range outside
-the allocation, and observes mapped host owners from file operations. A
+the allocation, checks default group denial and the explicit trusted-host
+mode including PID-namespace sharing, and observes mapped host owners from file operations. A
 process test covers matching numeric account UIDs and login names, and rejects
 an entry owned only by the primary GID.
 
 **Security:** a requested isolation control that cannot be applied fails closed
-instead of being skipped; installed maps are verified, never assumed.
+instead of being skipped; installed maps are verified, never assumed. Allowing
+group changes and sharing the PID namespace are deliberate trust grants for a
+host, not isolation policies for an untrusted workload.
 
 ### FEAT-20-005 - Root filesystem, mounts, and exec reachability
 

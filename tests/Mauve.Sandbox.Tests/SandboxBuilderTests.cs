@@ -151,6 +151,27 @@ public sealed class SandboxBuilderTests
         Assert.Contains("not mapped", Assert.ThrowsExactly<SandboxException>(unmapped.Build).Detail, StringComparison.Ordinal);
     }
 
+    [TestMethod(Requires = SandboxTestLane.NonRoot)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-004 Privilege, namespaces, and identity mapping")]
+    public void Trusted_namespace_host_requires_a_multi_range_rootless_map()
+    {
+        var single = Valid().WithTrustedNamespaceHost();
+        var user = LibC.GetEffectiveUserId();
+        var group = LibC.GetEffectiveGroupId();
+        var nonRootIdentity = Valid()
+            .MapUserIds(0, user).MapUserIds(1, 100000, 10)
+            .MapGroupIds(0, group).MapGroupIds(1, 100000, 10)
+            .WithIdentity(1, 1)
+            .WithTrustedNamespaceHost();
+
+        var failure = Assert.ThrowsExactly<SandboxException>(single.Build);
+
+        Assert.AreEqual(SandboxErrorCodes.SpecRejected, failure.Code);
+        Assert.Contains("host", failure.Detail, StringComparison.Ordinal);
+        Assert.AreEqual(SandboxErrorCodes.SpecRejected, Assert.ThrowsExactly<SandboxException>(nonRootIdentity.Build).Code);
+        Assert.IsFalse(Valid().Build().TrustedNamespaceHost);
+    }
+
     [TestMethod]
     [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-006 Descriptor and stdio exposure policy")]
     public void Standard_descriptors_default_to_null_devices()

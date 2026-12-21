@@ -76,11 +76,19 @@ ranges. A map must contain the caller's id exactly once as a single-id entry,
 must not map host id 0, and must not overlap inside or outside ranges. When
 there is more than one entry, the launcher installs the maps through the
 setuid `/usr/bin/newuidmap` and `/usr/bin/newgidmap` (root-owned, not
-group/world-writable, empty environment), after writing `setgroups deny`, and
+group/world-writable, empty environment), after writing `setgroups deny` by default, and
 then reads `/proc/<pid>/{uid,gid}_map` back and compares them. The helpers
 enforce the `/etc/subuid` and `/etc/subgid` allocation; a range outside it
 fails closed. eBPF device and egress policies are still rejected for rootless
 managed cgroups (no inherited-policy verification exists yet).
+
+`WithTrustedNamespaceHost()` is an explicit exception for trusted
+nested-sandbox hosts. It requires a
+rootless caller, mapped root identity and multiple UID and GID map entries.
+The launcher clears inherited supplementary groups before exec, but the
+workload can change groups within its mapped namespace. It also permits the
+PID namespace to be omitted, exposing the caller's PID namespace. Do not
+select this mode for an untrusted workload.
 
 ## Launcher deployment and pinning
 

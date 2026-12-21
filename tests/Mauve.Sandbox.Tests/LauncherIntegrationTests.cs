@@ -685,6 +685,69 @@ public sealed class LauncherIntegrationTests
 
     [TestMethod(Requires = SandboxTestLane.Rootless)]
     [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-004 Privilege, namespaces, and identity mapping")]
+    public async Task Rootless_trusted_host_clears_groups_before_permitting_group_changes()
+    {
+        var user = LibC.GetEffectiveUserId();
+        var group = LibC.GetEffectiveGroupId();
+        var (userStart, _) = SubordinateRange("/etc/subuid", user);
+        var (groupStart, _) = SubordinateRange("/etc/subgid", user);
+        var hostPidNamespace = new FileInfo("/proc/self/ns/pid").LinkTarget;
+        Assert.IsNotNull(hostPidNamespace);
+        var spec = SandboxBuilderTests.Valid("/bin/sh", "-c",
+                "grep '^Groups:' /proc/self/status; cat /proc/self/setgroups; readlink /proc/self/ns/pid")
+            .WithNamespaces(SandboxNamespaces.User | SandboxNamespaces.Mount)
+            .WithNetwork(SandboxNetwork.Host())
+            .MapUserIds(0, user).MapUserIds(1, userStart, 65535)
+            .MapGroupIds(0, group).MapGroupIds(1, groupStart, 65535)
+            .WithIdentity(0, 0, allowRoot: true)
+            .WithTrustedNamespaceHost()
+            .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .Build();
+
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+            var text = await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+
+            Assert.AreEqual(0, status.ExitCode);
+            var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            Assert.HasCount(3, lines);
+            Assert.AreEqual("Groups:", lines[0].Trim());
+            Assert.AreEqual("allow", lines[1]);
+            Assert.AreEqual(hostPidNamespace, lines[2]);
+        }
+        finally
+        {
+            await sandbox.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-004 Privilege, namespaces, and identity mapping")]
+    public async Task Rootless_sandbox_denies_group_changes_by_default()
+    {
+        var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "cat /proc/self/setgroups")
+            .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .Build();
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var output = new StreamReader(new FileStream(sandbox.TakePipe(1), FileAccess.Read, 1));
+            var text = await output.ReadToEndAsync(TestContext.CancellationToken).ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(TestContext.CancellationToken).ConfigureAwait(false);
+            Assert.AreEqual(0, status.ExitCode);
+            Assert.AreEqual("deny\n", text);
+        }
+        finally
+        {
+            await sandbox.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-004 Privilege, namespaces, and identity mapping")]
     public async Task Rootless_sandbox_rejects_a_range_outside_the_subordinate_allocation()
     {
         var user = LibC.GetEffectiveUserId();

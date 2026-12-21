@@ -32,6 +32,7 @@ internal static class LauncherProtocol
 
     public const uint NetworkLoopbackUp = 1;
     public const uint IdentityAllowRoot = 1;
+    public const uint IdentityTrustedNamespaceHost = 2;
     public const uint CapabilitiesAmbient = 1;
     public const uint ExecutablePathSearch = 1;
     public const uint RootFileSystemReadOnly = 1;
