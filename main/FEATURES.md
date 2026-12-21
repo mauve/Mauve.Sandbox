@@ -1,11 +1,11 @@
 # Mauve.Sandbox features
 
 This guide is the feature overview for Mauve.Sandbox. Each section names the
-owning requirement in [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/07004a78df1bd04c54d21494f7d77b37bff1cb6f/docs/Requirements/FEAT-20-Mauve-Sandbox.md) and
+owning requirement in [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/d0e5393d103535ae8df7171e60db90d7de7c6e94/docs/Requirements/FEAT-20-Mauve-Sandbox.md) and
 its evidence status. **IMPLEMENTED** items are covered by portable tests;
 **PROTECTED/ENVIRONMENT-GATED** items are evidence only where the named lane
 ran; **PLANNED** items do not exist yet. See
-[docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/07004a78df1bd04c54d21494f7d77b37bff1cb6f/docs/validation-gaps.md) for per-requirement evidence.
+[docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/d0e5393d103535ae8df7171e60db90d7de7c6e94/docs/validation-gaps.md) for per-requirement evidence.
 Installation is described in the [README](index.md#install); every diagnostic
 is listed in [ERROR_CODES.md](docs/ERROR_CODES.md).
 
@@ -33,7 +33,7 @@ FEAT-20-002). Per-RID pins are embedded at build time for `linux-x64`,
 `linux-arm64`, `linux-musl-x64` and `linux-musl-arm64`. **IMPLEMENTED**;
 cross-built launchers for RIDs other than the build host and NuGet packaging
 with the `runtimes/<rid>/native` layout are **PLANNED** (see the
-[release status](https://github.com/mauve/Mauve.Sandbox/blob/07004a78df1bd04c54d21494f7d77b37bff1cb6f/docs/RELEASING.md)).
+[release status](https://github.com/mauve/Mauve.Sandbox/blob/d0e5393d103535ae8df7171e60db90d7de7c6e94/docs/RELEASING.md)).
 
 ## Choose privilege, namespaces and identity
 
@@ -88,5 +88,5 @@ tracked as performance evidence (FEAT-20-020). **IMPLEMENTED.**
 - Linux 6.8 or newer and cgroup v2 only; no other operating systems.
 - Rootless eBPF device and egress policies are rejected.
 - The LGPL-2.1 relink kit for the statically linked libseccomp is **PLANNED**;
-  see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/07004a78df1bd04c54d21494f7d77b37bff1cb6f/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
+  see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/d0e5393d103535ae8df7171e60db90d7de7c6e94/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
 - Seccomp user-notification supervision helpers are **PLANNED**.
