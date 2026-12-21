@@ -1,0 +1,34 @@
+# Mauve.Sandbox
+
+> Mauve.Sandbox is a NativeAOT-compatible Linux sandbox library for .NET 10. It runs one program in an isolated process. A validated, immutable `SandboxSpec` built with `SandboxBuilder` is enforced by a SHA-256-pinned native launcher using namespaces, seccomp, Landlock, cgroups v2 and eBPF.
+
+This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Sandbox. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Sandbox/0.2.0/llms-full.txt).
+
+## Rules for correct usage
+
+- Linux only (kernel 6.8 or newer, cgroup v2). There is no Windows or macOS support and no container engine dependency.
+- Create specs with `SandboxBuilder.Create(path, argv0, args...)` and call `Build()`; specs are immutable and validated. Start them with `SandboxLauncher.StartAsync`, `CreateSuspendedAsync` or `RunFileOperationsAsync`.
+- Use `new SandboxLauncher()` for the build-embedded, per-RID pinned launcher under `runtimes/<rid>/native/`. To pin another launcher pass an explicit path and SHA-256 digest. The launcher is executed through the verified descriptor, never by path.
+- The library fails closed. An unsupported control (unknown syscall, missing Landlock ABI, undelegated cgroup, unsafe descriptor) fails the launch with a coded `MS-SANDBOX-NNNN` error; do not catch and continue as if confined.
+- Every descriptor not listed in the spec is closed before `exec`. Unsafe descriptors (directories, `O_PATH`, TTYs, devices, procfs, nsfs) are rejected unless explicitly overridden.
+- Rootless mode needs unprivileged user namespaces; identity maps must contain the caller exactly once and must not map host id 0. eBPF device and egress policies need root.
+- Always set a seccomp policy (`WithSeccomp`); use `SeccompPolicy.AllowAll` only deliberately.
+- Dispose the process (`await using`) so that managed cgroups are killed, drained and removed.
+- NativeAOT and trimming: no reflection; P/Invoke uses `LibraryImport`.
+
+## Docs
+
+- [README](https://mauve.github.io/Mauve.Sandbox/0.2.0/README.md): installation and a minimal example.
+- [Features guide](https://mauve.github.io/Mauve.Sandbox/0.2.0/FEATURES.md): every capability with limits and status.
+- [Diagnostic codes](https://mauve.github.io/Mauve.Sandbox/0.2.0/docs/ERROR_CODES.md): every `MS-SANDBOX-NNNN` code and operator action.
+- [Documentation site](https://mauve.github.io/Mauve.Sandbox/0.2.0/): rendered guides and API reference.
+
+## API reference
+
+- [Mauve.Sandbox](https://mauve.github.io/Mauve.Sandbox/0.2.0/api/Mauve.Sandbox.html): `SandboxBuilder`, `SandboxLauncher`, `SeccompPolicy`, `LandlockPolicy`, `SandboxCgroupOptions`.
+
+
+## Optional
+
+- [Changelog](https://mauve.github.io/Mauve.Sandbox/0.2.0/CHANGELOG.md)
+- [Source repository](https://github.com/mauve/Mauve.Sandbox)

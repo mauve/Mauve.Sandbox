@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Mauve.Sandbox | Mauve.Sandbox </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Mauve.Sandbox | Mauve.Sandbox ">
+      
+      
+      <link rel="icon" href="favicon.ico">
+      <link rel="stylesheet" href="public/docfx.min.css">
+      <link rel="stylesheet" href="public/main.css">
+      <meta name="docfx:navrel" content="toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="">
+      
+      
+      
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="index.html">
+            <img id="logo" class="svg" src="logo.svg" alt="Mauve.Sandbox">
+            Mauve.Sandbox
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+
+      <div class="content">
+        <div class="actionbar">
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="mauvesandbox">Mauve.Sandbox</h1>
+
+<p><code>Mauve.Sandbox</code> is a Native AOT-compatible .NET library that runs one Linux
+program in an isolated, confined process. A fluent builder produces a validated,
+immutable specification that a small, SHA-256-pinned native helper
+(<code>mauve-sandbox-launcher</code>) enforces with namespaces, seccomp (libseccomp),
+Landlock, cgroups v2 and eBPF. It needs no container engine.</p>
+<ul>
+<li>Documentation: <a href="https://mauve.github.io/Mauve.Sandbox/latest/">https://mauve.github.io/Mauve.Sandbox/latest/</a></li>
+<li>NuGet package: <a href="https://www.nuget.org/packages/Mauve.Sandbox"><code>Mauve.Sandbox</code></a></li>
+<li>Feature overview: <a href="FEATURES.html">FEATURES.md</a></li>
+<li>Changelog: <a href="CHANGELOG.html">CHANGELOG.md</a></li>
+<li>Diagnostic codes: <a href="docs/ERROR_CODES.html">docs/ERROR_CODES.md</a></li>
+<li>Requirements: <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/Requirements/FEAT-20-Mauve-Sandbox.md">FEAT-20</a></li>
+</ul>
+<h2 id="install">Install</h2>
+<pre><code class="lang-sh">dotnet add package Mauve.Sandbox
+</code></pre>
+<p>Mauve.Sandbox targets .NET 10 on Linux 6.8 or newer with cgroup v2. Its only
+dependencies are the BCL and <code>Microsoft.Extensions.Logging.Abstractions</code>.</p>
+<h2 id="minimal-example">Minimal example</h2>
+<pre><code class="lang-csharp">using Mauve.Sandbox;
+
+var launcher = new SandboxLauncher();
+var spec = SandboxBuilder.Create(&quot;/bin/sh&quot;, &quot;/bin/sh&quot;, &quot;-c&quot;, &quot;echo hello&quot;)
+    .WithPrivilege(SandboxPrivilege.Rootless)
+    .WithRootFileSystem(&quot;/&quot;, SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+    .WithNetwork(SandboxNetwork.Isolated())
+    .WithStandardInput(SandboxDescriptor.Null(SandboxDescriptorAccess.Read))
+    .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+    .WithStandardError(SandboxDescriptor.Null(SandboxDescriptorAccess.Write))
+    .WithSeccomp(SeccompPolicy.AllowAll)
+    .Build();
+
+await using var sandbox = await launcher.StartAsync(spec);
+var status = await sandbox.WaitForExitAsync();
+</code></pre>
+<p>The <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/src/Mauve.Sandbox/README.md">package README</a> covers seccomp, Landlock,
+managed cgroups, descriptors, file operations, launcher pinning and rootless
+identity maps in depth.</p>
+<h2 id="build-and-test">Build and test</h2>
+<p>The repository uses the .NET 11 SDK (<code>global.json</code>).</p>
+<pre><code class="lang-sh">dotnet restore Mauve.Sandbox.slnx
+dotnet build Mauve.Sandbox.slnx -c Release
+dotnet test Mauve.Sandbox.slnx -c Release --no-build
+</code></pre>
+<p>Rootless, privileged and QEMU lanes are environment-gated and reported as
+skipped when unavailable; see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/validation-targets.md">docs/validation-targets.md</a>
+and <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/validation-gaps.md">docs/validation-gaps.md</a>. Contributions: see
+<a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/CONTRIBUTING.md">CONTRIBUTING.md</a>. Releases: see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/RELEASING.md">docs/RELEASING.md</a>.</p>
+<h2 id="license">License</h2>
+<p>MIT, see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/LICENSE">LICENSE</a>. The launcher statically links libseccomp
+(LGPL-2.1); see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md">ADR-0018</a>.</p>
+
+</article>
+
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          Mauve.Sandbox documentation
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

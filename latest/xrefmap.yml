@@ -1312,6 +1312,18 @@ references:
   commentId: Overload:Mauve.Sandbox.SandboxBuilder.WithStandardOutput
   fullName: Mauve.Sandbox.SandboxBuilder.WithStandardOutput
   nameWithType: SandboxBuilder.WithStandardOutput
+- uid: Mauve.Sandbox.SandboxBuilder.WithTrustedNamespaceHost
+  name: WithTrustedNamespaceHost()
+  href: api/Mauve.Sandbox.SandboxBuilder.html#Mauve_Sandbox_SandboxBuilder_WithTrustedNamespaceHost
+  commentId: M:Mauve.Sandbox.SandboxBuilder.WithTrustedNamespaceHost
+  fullName: Mauve.Sandbox.SandboxBuilder.WithTrustedNamespaceHost()
+  nameWithType: SandboxBuilder.WithTrustedNamespaceHost()
+- uid: Mauve.Sandbox.SandboxBuilder.WithTrustedNamespaceHost*
+  name: WithTrustedNamespaceHost
+  href: api/Mauve.Sandbox.SandboxBuilder.html#Mauve_Sandbox_SandboxBuilder_WithTrustedNamespaceHost_
+  commentId: Overload:Mauve.Sandbox.SandboxBuilder.WithTrustedNamespaceHost
+  fullName: Mauve.Sandbox.SandboxBuilder.WithTrustedNamespaceHost
+  nameWithType: SandboxBuilder.WithTrustedNamespaceHost
 - uid: Mauve.Sandbox.SandboxBuilder.WithWorkingDirectory(System.String)
   name: WithWorkingDirectory(string)
   href: api/Mauve.Sandbox.SandboxBuilder.html#Mauve_Sandbox_SandboxBuilder_WithWorkingDirectory_System_String_
@@ -5986,6 +5998,18 @@ references:
   commentId: Overload:Mauve.Sandbox.SandboxSpec.Seccomp
   fullName: Mauve.Sandbox.SandboxSpec.Seccomp
   nameWithType: SandboxSpec.Seccomp
+- uid: Mauve.Sandbox.SandboxSpec.TrustedNamespaceHost
+  name: TrustedNamespaceHost
+  href: api/Mauve.Sandbox.SandboxSpec.html#Mauve_Sandbox_SandboxSpec_TrustedNamespaceHost
+  commentId: P:Mauve.Sandbox.SandboxSpec.TrustedNamespaceHost
+  fullName: Mauve.Sandbox.SandboxSpec.TrustedNamespaceHost
+  nameWithType: SandboxSpec.TrustedNamespaceHost
+- uid: Mauve.Sandbox.SandboxSpec.TrustedNamespaceHost*
+  name: TrustedNamespaceHost
+  href: api/Mauve.Sandbox.SandboxSpec.html#Mauve_Sandbox_SandboxSpec_TrustedNamespaceHost_
+  commentId: Overload:Mauve.Sandbox.SandboxSpec.TrustedNamespaceHost
+  fullName: Mauve.Sandbox.SandboxSpec.TrustedNamespaceHost
+  nameWithType: SandboxSpec.TrustedNamespaceHost
 - uid: Mauve.Sandbox.SandboxSpec.UserId
   name: UserId
   href: api/Mauve.Sandbox.SandboxSpec.html#Mauve_Sandbox_SandboxSpec_UserId

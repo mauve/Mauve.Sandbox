@@ -6,6 +6,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+### Added
+
+- An explicit trusted rootless host mode for nested sandboxes, allowing group
+  changes and optional PID-namespace sharing.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

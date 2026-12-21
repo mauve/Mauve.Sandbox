@@ -43,7 +43,7 @@
         document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
       </script>
 
-  <link rel="canonical" href="https://mauve.github.io/Mauve.Sandbox/0.1.0/FEATURES.html">
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Sandbox/0.2.0/FEATURES.html">
 </head>
 
   <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
@@ -81,11 +81,11 @@
 <h1 id="mauvesandbox-features">Mauve.Sandbox features</h1>
 
 <p>This guide is the feature overview for Mauve.Sandbox. Each section names the
-owning requirement in <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.1.0/docs/Requirements/FEAT-20-Mauve-Sandbox.md">FEAT-20</a> and
+owning requirement in <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/Requirements/FEAT-20-Mauve-Sandbox.md">FEAT-20</a> and
 its evidence status. <strong>IMPLEMENTED</strong> items are covered by portable tests;
 <strong>PROTECTED/ENVIRONMENT-GATED</strong> items are evidence only where the named lane
 ran; <strong>PLANNED</strong> items do not exist yet. See
-<a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.1.0/docs/validation-gaps.md">docs/validation-gaps.md</a> for per-requirement evidence.
+<a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/validation-gaps.md">docs/validation-gaps.md</a> for per-requirement evidence.
 Installation is described in the <a href="index.html#install">README</a>; every diagnostic
 is listed in <a href="docs/ERROR_CODES.html">ERROR_CODES.md</a>.</p>
 <h2 id="build-a-validated-specification">Build a validated specification</h2>
@@ -107,7 +107,7 @@ FEAT-20-002). Per-RID pins are embedded at build time for <code>linux-x64</code>
 <code>linux-arm64</code>, <code>linux-musl-x64</code> and <code>linux-musl-arm64</code>. <strong>IMPLEMENTED</strong>;
 cross-built launchers for RIDs other than the build host and NuGet packaging
 with the <code>runtimes/&lt;rid&gt;/native</code> layout are <strong>PLANNED</strong> (see the
-<a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.1.0/docs/RELEASING.md">release status</a>).</p>
+<a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/RELEASING.md">release status</a>).</p>
 <h2 id="choose-privilege-namespaces-and-identity">Choose privilege, namespaces and identity</h2>
 <p>Root, rootless or automatic privilege; user, mount, pid, net, ipc, uts, cgroup
 and time namespaces; uid/gid maps through <code>newuidmap</code>/<code>newgidmap</code>, capabilities
@@ -150,7 +150,7 @@ tracked as performance evidence (FEAT-20-020). <strong>IMPLEMENTED.</strong></p>
 <li>Linux 6.8 or newer and cgroup v2 only; no other operating systems.</li>
 <li>Rootless eBPF device and egress policies are rejected.</li>
 <li>The LGPL-2.1 relink kit for the statically linked libseccomp is <strong>PLANNED</strong>;
-see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.1.0/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md">ADR-0018</a>.</li>
+see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md">ADR-0018</a>.</li>
 <li>Seccomp user-notification supervision helpers are <strong>PLANNED</strong>.</li>
 </ul>
 
