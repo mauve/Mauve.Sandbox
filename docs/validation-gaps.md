@@ -125,6 +125,17 @@ outcomes. Follow the [installed Governance policy](../governance.md).
 | FEAT-20-019 | portable automated | `SandboxOutputCaptureTests.Capture_rejects_an_invalid_limit_or_shared_stream` | Mauve.Sandbox maintainers |  | .NET 11 |  |
 | FEAT-20-019 | portable automated | `SandboxOutputCaptureTests.Capture_returns_complete_separate_streams_without_truncation` | Mauve.Sandbox maintainers |  | .NET 11 |  |
 | FEAT-20-019 | environment-gated automated | `SandboxOutputCaptureTests.Pipe_capture_rejects_non_pipes_and_closes_transferred_handles` | Mauve.Sandbox maintainers | portable | Linux; unprivileged user namespaces; MAUVE_SANDBOX_ROOTLESS_TESTS=1 | Skipped, never passed, when the Rootless lane is unavailable. |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_delivers_both_streams_and_completes_each_once` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_propagates_sink_failure_and_closes_all_handles` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_cancellation_closes_all_handles` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_cancels_a_pending_sink_and_closes_both_handles` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_snapshots_a_single_nonstandard_descriptor` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_drains_multiple_arbitrary_descriptors_in_order` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_rejects_invalid_selections_without_taking_ownership` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_rejects_too_many_pipes_without_taking_ownership` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_rejects_a_write_handle_and_closes_all_selected_handles` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | portable automated | `SandboxOutputCaptureTests.Pipe_streaming_propagates_completion_failure_and_closes_all_selected_handles` | Mauve.Sandbox maintainers |  | Linux; .NET |  |
+| FEAT-20-021 | environment-gated automated | `LauncherIntegrationTests.Rootless_streaming_reports_selected_nonstandard_child_descriptors` | Mauve.Sandbox maintainers | portable | Linux; unprivileged user namespaces; MAUVE_SANDBOX_ROOTLESS_TESTS=1 | Skipped, never passed, when the Rootless lane is unavailable. |
 | FEAT-20-020 | portable automated | `PerformanceTests.Ebpf_program_generation_stays_within_the_allocation_baseline` | Mauve.Sandbox maintainers |  | .NET 11 |  |
 | FEAT-20-020 | environment-gated automated | `PerformanceTests.Rootless_start_to_exit_latency_stays_within_the_baseline` | Mauve.Sandbox maintainers | portable | Linux; unprivileged user namespaces; MAUVE_SANDBOX_ROOTLESS_TESTS=1 | Skipped, never passed, when the Rootless lane is unavailable. |
 | FEAT-20-020 | portable automated | `PerformanceTests.Spec_serialization_stays_within_the_allocation_baseline` | Mauve.Sandbox maintainers |  | .NET 11 |  |

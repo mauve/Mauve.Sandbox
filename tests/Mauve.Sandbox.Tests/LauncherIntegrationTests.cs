@@ -802,6 +802,36 @@ public sealed class LauncherIntegrationTests
     }
 
     [TestMethod(Requires = SandboxTestLane.Rootless)]
+    [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-021 Streaming pipe output")]
+    public async Task Rootless_streaming_reports_selected_nonstandard_child_descriptors()
+    {
+        var spec = SandboxBuilderTests.Valid("/bin/sh", "-c", "printf first >&7; printf second >&8")
+            .WithDescriptor(7, SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .WithDescriptor(8, SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+            .Build();
+
+        var sandbox = await Launcher().StartAsync(spec, TestContext.CancellationToken).ConfigureAwait(false);
+        await using (sandbox.ConfigureAwait(false))
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var sink = new DescriptorSink();
+            var first = sandbox.TakePipe(7);
+            var second = sandbox.TakePipe(8);
+            await SandboxOutputCapture.StreamPipesAsync(
+                new Dictionary<int, SafeFileHandle> { [7] = first, [8] = second }, sink, timeout.Token).ConfigureAwait(false);
+            var status = await sandbox.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+
+            Assert.AreEqual(0, status.ExitCode);
+            Assert.AreSequenceEqual("first"u8.ToArray(), sink.Bytes(7));
+            Assert.AreSequenceEqual("second"u8.ToArray(), sink.Bytes(8));
+            Assert.AreEqual(1, sink.Completions(7));
+            Assert.AreEqual(1, sink.Completions(8));
+            Assert.IsTrue(first.IsClosed);
+            Assert.IsTrue(second.IsClosed);
+        }
+    }
+
+    [TestMethod(Requires = SandboxTestLane.Rootless)]
     [TestProperty(Metadata.Requirement, "FEAT-20/FEAT-20-019 Bounded concurrent output capture")]
     public async Task Rootless_capture_drains_both_workload_pipes_after_the_limit()
     {
@@ -1153,6 +1183,34 @@ public sealed class LauncherIntegrationTests
         finally
         {
             DeleteTree(root);
+        }
+    }
+
+    private sealed class DescriptorSink : ISandboxOutputSink, IDisposable
+    {
+        private readonly Dictionary<int, MemoryStream> _streams = new() { [7] = new(), [8] = new() };
+        private readonly Dictionary<int, int> _completions = [];
+        public byte[] Bytes(int descriptor) => _streams[descriptor].ToArray();
+        public int Completions(int descriptor) => _completions.GetValueOrDefault(descriptor);
+
+        public ValueTask WriteAsync(int descriptor, ReadOnlyMemory<byte> chunk, CancellationToken cancellationToken)
+        {
+            _streams[descriptor].Write(chunk.Span);
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask CompleteAsync(int descriptor, CancellationToken cancellationToken)
+        {
+            _completions[descriptor] = Completions(descriptor) + 1;
+            return ValueTask.CompletedTask;
+        }
+
+        public void Dispose()
+        {
+            foreach (var stream in _streams.Values)
+            {
+                stream.Dispose();
+            }
         }
     }
 
