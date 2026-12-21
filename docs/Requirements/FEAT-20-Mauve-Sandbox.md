@@ -469,6 +469,32 @@ lane-gated and skipped, never passed, when the rootless lane is unavailable.
 the architecture name; no workload path, argument or environment value is
 written.
 
+### FEAT-20-021 - Streaming pipe output
+
+`SandboxOutputCapture.StreamPipesAsync` MUST accept an explicit, nonempty
+selection of Linux pipe read handles keyed by child descriptor number and a
+sink. The caller MUST select only pipes configured as `FromSandbox`. The
+selection MUST contain at most 64 distinct handles and distinct child
+descriptor numbers in the range 0 through 1023. The method MUST snapshot and
+validate the selection before taking ownership. After argument validation it
+MUST own and close all selected handles on completion, failure or cancellation.
+It MUST deliver nonempty chunks in per-descriptor order with bounded internal
+buffering and signal each descriptor's completion once. Sink callbacks MUST
+identify the child descriptor number, not the host handle. Sink calls are
+serialized, supply backpressure and receive the caller's cancellation token.
+The sink MUST honor cancellation and MUST NOT wait for progress from another
+descriptor.
+
+**Acceptance:** portable pipe tests verify one and multiple arbitrary
+descriptors, selection snapshotting, completion signals, invalid selections,
+sink failure propagation and handle closure on failure and cancellation. A
+rootless launcher test verifies actual nonstandard `FromSandbox` descriptors.
+
+**Security:** invalid selections leave ownership with the caller. A selected
+handle that is not a pipe read handle fails and all transferred handles close.
+The helper does not retain or log workload output. A sink failure or
+cancellation cannot return a successful partial result.
+
 ## Metrics Impact
 
 **Instruments:** `mauve.sandbox.launches`, `mauve.sandbox.start.duration`, `mauve.sandbox.exits`, `mauve.sandbox.cgroup.memory.peak`, `mauve.sandbox.cgroup.cpu.time`
