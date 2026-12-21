@@ -1,0 +1,4951 @@
+# Mauve.Sandbox
+
+> Mauve.Sandbox is a NativeAOT-compatible Linux sandbox library for .NET 10. It runs one program in an isolated process. A validated, immutable `SandboxSpec` built with `SandboxBuilder` is enforced by a SHA-256-pinned native launcher using namespaces, seccomp, Landlock, cgroups v2 and eBPF.
+
+This file is for AI coding agents. Read the rules below before writing or reviewing code that uses Mauve.Sandbox. The linked pages describe the same version as this file. A single-file version with full guides and an API summary is available as [llms-full.txt](https://mauve.github.io/Mauve.Sandbox/0.3.0/llms-full.txt).
+
+## Rules for correct usage
+
+- Linux only (kernel 6.8 or newer, cgroup v2). There is no Windows or macOS support and no container engine dependency.
+- Create specs with `SandboxBuilder.Create(path, argv0, args...)` and call `Build()`; specs are immutable and validated. Start them with `SandboxLauncher.StartAsync`, `CreateSuspendedAsync` or `RunFileOperationsAsync`.
+- Use `new SandboxLauncher()` for the build-embedded, per-RID pinned launcher under `runtimes/<rid>/native/`. To pin another launcher pass an explicit path and SHA-256 digest. The launcher is executed through the verified descriptor, never by path.
+- The library fails closed. An unsupported control (unknown syscall, missing Landlock ABI, undelegated cgroup, unsafe descriptor) fails the launch with a coded `MS-SANDBOX-NNNN` error; do not catch and continue as if confined.
+- Every descriptor not listed in the spec is closed before `exec`. Unsafe descriptors (directories, `O_PATH`, TTYs, devices, procfs, nsfs) are rejected unless explicitly overridden.
+- Rootless mode needs unprivileged user namespaces; identity maps must contain the caller exactly once and must not map host id 0. eBPF device and egress policies need root.
+- Always set a seccomp policy (`WithSeccomp`); use `SeccompPolicy.AllowAll` only deliberately.
+- Dispose the process (`await using`) so that managed cgroups are killed, drained and removed.
+- NativeAOT and trimming: no reflection; P/Invoke uses `LibraryImport`.
+
+## Docs
+
+- [README](https://mauve.github.io/Mauve.Sandbox/0.3.0/README.md): installation and a minimal example.
+- [Features guide](https://mauve.github.io/Mauve.Sandbox/0.3.0/FEATURES.md): every capability with limits and status.
+- [Diagnostic codes](https://mauve.github.io/Mauve.Sandbox/0.3.0/docs/ERROR_CODES.md): every `MS-SANDBOX-NNNN` code and operator action.
+- [Documentation site](https://mauve.github.io/Mauve.Sandbox/0.3.0/): rendered guides and API reference.
+
+## API reference
+
+- [Mauve.Sandbox](https://mauve.github.io/Mauve.Sandbox/0.3.0/api/Mauve.Sandbox.html): `SandboxBuilder`, `SandboxLauncher`, `SeccompPolicy`, `LandlockPolicy`, `SandboxCgroupOptions`.
+
+
+## Optional
+
+- [Changelog](https://mauve.github.io/Mauve.Sandbox/0.3.0/CHANGELOG.md)
+- [Source repository](https://github.com/mauve/Mauve.Sandbox)
+
+# Full documentation
+
+The sections below contain the guides, example READMEs, complete example sources and a public API summary for Mauve.Sandbox 0.3.0. Links point to https://mauve.github.io/Mauve.Sandbox/0.3.0/.
+
+---
+
+Source: README.md
+
+# Mauve.Sandbox
+
+`Mauve.Sandbox` is a Native AOT-compatible .NET library that runs one Linux
+program in an isolated, confined process. A fluent builder produces a validated,
+immutable specification that a small, SHA-256-pinned native helper
+(`mauve-sandbox-launcher`) enforces with namespaces, seccomp (libseccomp),
+Landlock, cgroups v2 and eBPF. It needs no container engine.
+
+- Documentation: <https://mauve.github.io/Mauve.Sandbox/latest/>
+- NuGet package: [`Mauve.Sandbox`](https://www.nuget.org/packages/Mauve.Sandbox)
+- Feature overview: [FEATURES.md](https://mauve.github.io/Mauve.Sandbox/0.3.0/FEATURES.md)
+- Changelog: [CHANGELOG.md](https://mauve.github.io/Mauve.Sandbox/0.3.0/CHANGELOG.md)
+- Diagnostic codes: [docs/ERROR_CODES.md](https://mauve.github.io/Mauve.Sandbox/0.3.0/docs/ERROR_CODES.md)
+- Requirements: [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/Requirements/FEAT-20-Mauve-Sandbox.md)
+
+## Install
+
+```sh
+dotnet add package Mauve.Sandbox
+```
+
+Mauve.Sandbox targets .NET 10 on Linux 6.8 or newer with cgroup v2. Its only
+dependencies are the BCL and `Microsoft.Extensions.Logging.Abstractions`.
+
+## Minimal example
+
+```csharp
+using Mauve.Sandbox;
+
+var launcher = new SandboxLauncher();
+var spec = SandboxBuilder.Create("/bin/sh", "/bin/sh", "-c", "echo hello")
+    .WithPrivilege(SandboxPrivilege.Rootless)
+    .WithRootFileSystem("/", SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+    .WithNetwork(SandboxNetwork.Isolated())
+    .WithStandardInput(SandboxDescriptor.Null(SandboxDescriptorAccess.Read))
+    .WithStandardOutput(SandboxDescriptor.Pipe(SandboxPipeDirection.FromSandbox))
+    .WithStandardError(SandboxDescriptor.Null(SandboxDescriptorAccess.Write))
+    .WithSeccomp(SeccompPolicy.AllowAll)
+    .Build();
+
+await using var sandbox = await launcher.StartAsync(spec);
+var status = await sandbox.WaitForExitAsync();
+```
+
+The [package README](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/src/Mauve.Sandbox/README.md) covers seccomp, Landlock,
+managed cgroups, descriptors, file operations, launcher pinning and rootless
+identity maps in depth.
+
+## Build and test
+
+The repository uses the .NET 11 SDK (`global.json`).
+
+```sh
+dotnet restore Mauve.Sandbox.slnx
+dotnet build Mauve.Sandbox.slnx -c Release
+dotnet test Mauve.Sandbox.slnx -c Release --no-build
+```
+
+Rootless, privileged and QEMU lanes are environment-gated and reported as
+skipped when unavailable; see [docs/validation-targets.md](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/validation-targets.md)
+and [docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/validation-gaps.md). Contributions: see
+[CONTRIBUTING.md](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/CONTRIBUTING.md). Releases: see [docs/RELEASING.md](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/RELEASING.md).
+
+## License
+
+MIT, see [LICENSE](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/LICENSE). The launcher statically links libseccomp
+(LGPL-2.1); see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
+
+---
+
+Source: FEATURES.md
+
+# Mauve.Sandbox features
+
+This guide is the feature overview for Mauve.Sandbox. Each section names the
+owning requirement in [FEAT-20](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/Requirements/FEAT-20-Mauve-Sandbox.md) and
+its evidence status. **IMPLEMENTED** items are covered by portable tests;
+**PROTECTED/ENVIRONMENT-GATED** items are evidence only where the named lane
+ran; **PLANNED** items do not exist yet. See
+[docs/validation-gaps.md](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/validation-gaps.md) for per-requirement evidence.
+Installation is described in the [README](https://mauve.github.io/Mauve.Sandbox/0.3.0/index.md#install); every diagnostic
+is listed in [ERROR_CODES.md](https://mauve.github.io/Mauve.Sandbox/0.3.0/docs/ERROR_CODES.md).
+
+## Build a validated specification
+
+`SandboxBuilder.Create(path, argv0, args...)` produces an immutable spec. The
+spec is validated in managed code and again by the launcher before any
+privileged change, and bounds argv and environment size (FEAT-20-003,
+FEAT-20-012). **IMPLEMENTED.**
+
+```csharp
+var spec = SandboxBuilder.Create("/bin/true", "/bin/true")
+    .WithPrivilege(SandboxPrivilege.Rootless)
+    .WithRootFileSystem("/")
+    .WithSeccomp(SeccompPolicy.AllowAll)
+    .Build();
+```
+
+## Run through a verified launcher
+
+The launcher must match a pinned SHA-256 digest and is executed through its
+verified file descriptor. Control data uses a versioned, bounded
+`SOCK_SEQPACKET` protocol separate from workload stdio (FEAT-20-001,
+FEAT-20-002). Per-RID pins are embedded at build time for `linux-x64`,
+`linux-arm64`, `linux-musl-x64` and `linux-musl-arm64`. **IMPLEMENTED**;
+cross-built launchers for RIDs other than the build host and NuGet packaging
+with the `runtimes/<rid>/native` layout are **PLANNED** (see the
+[release status](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/RELEASING.md)).
+
+## Choose privilege, namespaces and identity
+
+Root, rootless or automatic privilege; user, mount, pid, net, ipc, uts, cgroup
+and time namespaces; uid/gid maps through `newuidmap`/`newgidmap`, capabilities
+and ambient raise (FEAT-20-004). **IMPLEMENTED**; the kernel lanes are
+**PROTECTED/ENVIRONMENT-GATED** (`MAUVE_SANDBOX_ROOTLESS_TESTS=1`,
+`MAUVE_SANDBOX_PRIVILEGED_TESTS=1`).
+
+## Control the file system and descriptors
+
+Path or new-mount-API roots, ordered tmpfs, bind, proc, device, symlink and
+generic filesystem mounts including overlay, pinned handle binds (FEAT-20-005,
+FEAT-20-017), and a per-descriptor exposure policy that rejects unsafe
+descriptors unless overridden (FEAT-20-006). **IMPLEMENTED.**
+
+## Restrict system calls, files and resources
+
+- Declarative seccomp policies compiled by libseccomp, with argument
+  predicates, user notification, denial logging and PFC/BPF export
+  (FEAT-20-007).
+- Landlock file-system rules, TCP port rules and scopes (FEAT-20-014); port and
+  scope rules need Landlock ABI 4 and 6 and fail closed on older kernels.
+- Library-managed cgroups with memory, CPU and pids limits, usage on exit,
+  kill and drain (FEAT-20-013), and cgroup eBPF device and egress policies
+  (FEAT-20-015, FEAT-20-016).
+
+Program generation and validation are **IMPLEMENTED**; kernel enforcement is
+**PROTECTED/ENVIRONMENT-GATED**.
+
+## Manage lifetime
+
+Detached or supervised workloads, suspended start, lifecycle hooks and join
+mode for exec into a running sandbox (FEAT-20-008, FEAT-20-009), bounded
+concurrent output capture (FEAT-20-019). **IMPLEMENTED.**
+
+## Run file operations without workload code
+
+Launcher-executed chown, chmod, mknod, xattr, clone and remove batches validate
+the whole batch up front and run only enumerated operations (FEAT-20-018).
+**IMPLEMENTED.**
+
+## Observe and diagnose
+
+Structured logging with `LoggerMessage` source generation, the
+`Mauve.Sandbox` meter, and the product-scoped `MS-SANDBOX-NNNN` catalogue
+(FEAT-20-010, FEAT-20-011). Start-latency and allocation regressions are
+tracked as performance evidence (FEAT-20-020). **IMPLEMENTED.**
+
+## Known limits
+
+- Linux 6.8 or newer and cgroup v2 only; no other operating systems.
+- Rootless eBPF device and egress policies are rejected.
+- The LGPL-2.1 relink kit for the statically linked libseccomp is **PLANNED**;
+  see [ADR-0018](https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md).
+- Seccomp user-notification supervision helpers are **PLANNED**.
+
+---
+
+Source: docs/ERROR_CODES.md
+
+# Mauve.Sandbox diagnostic codes
+
+Every visible Mauve.Sandbox warning or error carries a stable `MS-SANDBOX-NNNN` code. Codes `0001`–`0099` are runtime diagnostics catalogued in `SandboxErrorCodes` (`Definitions`); codes `01xx` are emitted by the repository's build and verification scripts. Codes are never reused.
+
+## Runtime diagnostics
+
+| Code | Severity | Requirement | Meaning | Operator action |
+| --- | --- | --- | --- | --- |
+| `MS-SANDBOX-0001` | Error | FEAT-20-002 | The sandbox launcher failed while preparing or starting the sandbox. | Inspect the reported stage, errno, and detail; fix the host condition or spec value it names. |
+| `MS-SANDBOX-0002` | Error | FEAT-20-003 | The sandbox specification was rejected before any privilege or namespace change. | Correct the reported spec value; the sandbox was not created. |
+| `MS-SANDBOX-0003` | Error | FEAT-20-001 | The sandbox launcher binary is missing, is not a native ELF executable, or does not match its pinned SHA-256 digest. | Reinstall the launcher from a verified build and update the pinned digest only through the release process. |
+| `MS-SANDBOX-0004` | Error | FEAT-20-004 | The host kernel or privilege level does not support a requested sandbox feature. | Run on a kernel with the required namespace, seccomp, or capability support, or remove the feature from the spec. |
+| `MS-SANDBOX-0005` | Error | FEAT-20-006 | A descriptor exposed to the sandbox violated the descriptor policy (type, access mode, or filesystem). | Expose a safe descriptor with the declared access mode, or mark it unsafe explicitly after review. |
+| `MS-SANDBOX-0006` | Error | FEAT-20-002 | The sandbox control protocol was violated or the launcher exited unexpectedly. | Ensure the launcher and Mauve.Sandbox versions match; inspect the launcher exit status. |
+| `MS-SANDBOX-0007` | Information | FEAT-20-010 | A sandboxed workload executed. | No action required. |
+| `MS-SANDBOX-0008` | Information | FEAT-20-010 | A supervised sandboxed workload exited. | Inspect the exit code or signal if the exit was unexpected. |
+| `MS-SANDBOX-0009` | Warning | FEAT-20-006 | A descriptor was exposed to the sandbox with the descriptor safety policy disabled. | Review that the descriptor cannot be used to escape the sandbox; prefer a safe descriptor kind. |
+| `MS-SANDBOX-0010` | Error | FEAT-20-008 | A sandbox lifecycle hook failed, so the launch was aborted. | Inspect the hook exception; the workload was not executed. |
+| `MS-SANDBOX-0011` | Warning | FEAT-20-001 | The sandbox launcher process could not be reaped through its pidfd. | Ensure no other code reaps arbitrary children with waitpid(-1); the launcher status is unavailable. |
+| `MS-SANDBOX-0012` | Warning | FEAT-20-010 | A sandboxed workload was terminated by SIGSYS, which indicates a seccomp kill action. | Review which syscall the workload attempted; adjust the workload or the seccomp policy after a security review. |
+| `MS-SANDBOX-0013` | Error | FEAT-20-013 | A library-managed cgroup could not be created, configured, or verified. | Check that the parent is a delegated cgroup v2 directory without member processes and that the requested controllers are available. |
+| `MS-SANDBOX-0014` | Warning | FEAT-20-013 | A library-managed cgroup could not be drained or removed after the sandbox ended. | Inspect the cgroup for remaining processes and remove it manually; check that nothing else holds it. |
+| `MS-SANDBOX-0015` | Error | FEAT-20-015 | A cgroup eBPF device or egress program could not be loaded or attached. | Run as root on a kernel with CONFIG_BPF_SYSCALL and CONFIG_CGROUP_BPF, and inspect the reported errno and verifier detail. |
+| `MS-SANDBOX-0016` | Information | FEAT-20-013 | Resource usage of a library-managed cgroup was recorded when the sandbox ended. | No action required; compare the peak memory and CPU time with the configured limits. |
+| `MS-SANDBOX-0017` | Error | FEAT-20-018 | A launcher-executed file operation failed; detail includes the bounded operation index and failure reason. | Inspect the operation index and errno, fix the input tree or requested operation, and retry the batch. |
+| `MS-SANDBOX-0018` | Error | FEAT-20-001 | No default sandbox launcher digest was embedded for the process runtime identifier (glibc or musl, x64 or arm64), or a supplied build-time launcher file is missing. | Build Mauve.Sandbox on a host with the target runtime identifier or supply the matching MauveSandboxLauncher<Rid>File property, or pass an explicit launcher path and digest at run time. |
+
+## Build and verification diagnostics
+
+| Code | Severity | Requirement | Meaning | Operator action |
+| --- | --- | --- | --- | --- |
+| `MS-SANDBOX-0101` | Error | FEAT-20-005 | A repository script or helper was invoked with missing or invalid arguments. | Read the printed usage line and rerun with the documented arguments. |
+| `MS-SANDBOX-0102` | Error | FEAT-20-001 | A required command is not installed for the launcher or verification build. | Install the listed commands and rerun. |
+| `MS-SANDBOX-0103` | Error | FEAT-20-001 | A fetched libseccomp source tarball does not match its pinned SHA-256 in `eng/versions.env`. | Delete the cached tarball and refetch; never bypass the pin. |
+| `MS-SANDBOX-0104` | Error | FEAT-20-001 | The native launcher build was asked for an unsupported runtime identifier. | Build with `linux-x64`, `linux-arm64`, `linux-musl-x64` or `linux-musl-arm64`. |
+| `MS-SANDBOX-0105` | Error | FEAT-20-004 | The caller lacks at least 65535 subordinate ids in `/etc/subuid` and `/etc/subgid` for the mapped-userns helper. | Provision the allocation for the caller in both files and retry. |
+
+---
+
+Source: CHANGELOG.md
+
+# Changelog
+
+All notable changes to this project will be documented here. The format is
+based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
+versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.3.0] - 2026-12-21
+
+### Added
+
+- Stream explicitly selected sandbox output pipes by child descriptor number
+  with bounded buffering and per-descriptor completion.
+
+## [0.2.0] - 2026-12-21
+
+### Added
+
+- An explicit trusted rootless host mode for nested sandboxes, allowing group
+  changes and optional PID-namespace sharing.
+
+## [0.1.0] - 2026-12-17
+
+### Added
+
+- First standalone release of `Mauve.Sandbox`, extracted with its history from
+  Mauve.Fleet: verified native launcher execution, versioned control protocol,
+  fail-closed specification validation, namespaces and identity maps, mounts,
+  descriptor policy, libseccomp policies, Landlock, managed cgroups, eBPF
+  device and egress policy, file-operation mode, lifecycle hooks, join mode
+  and structured telemetry.
+- Stable `MS-SANDBOX-NNNN` diagnostic codes, including the `01xx` build and
+  script codes.
+
+---
+
+# Example sources
+
+Each example has an equivalent Declarative (generated) and Manual (explicit model) implementation.
+
+---
+
+# Public API summary
+
+Generated from the Mauve.Sandbox assemblies. Full API pages: https://mauve.github.io/Mauve.Sandbox/0.3.0/api/
+
+## Interface ISandboxOutputSink
+
+Receives sandbox output before the capture buffer is reused.
+
+```csharp
+public interface ISandboxOutputSink
+```
+
+### Remarks
+
+Calls are serialized across streams. Implementations must not wait for
+
+### Methods
+
+#### CompleteAsync(int, CancellationToken)
+
+Signals the end of the specified child descriptor.
+
+```csharp
+ValueTask CompleteAsync(int descriptor, CancellationToken cancellationToken)
+```
+
+#### WriteAsync(int, ReadOnlyMemory<byte>, CancellationToken)
+
+Receives a nonempty chunk from the specified child descriptor.
+
+```csharp
+ValueTask WriteAsync(int descriptor, ReadOnlyMemory<byte> chunk, CancellationToken cancellationToken)
+```
+
+## Enum LandlockFileSystemAccess
+
+Landlock filesystem rights (FEAT-20-014); values are the kernel uapi bits and wire contract.
+
+```csharp
+[Flags]
+public enum LandlockFileSystemAccess
+```
+
+### Fields
+
+- `AbiVersion1 = 8191`
+Every ABI 1 right.
+
+- `Execute = 1`
+Execute files (<code>LANDLOCK_ACCESS_FS_EXECUTE</code>).
+
+- `IoctlDevice = 32768`
+Requires Landlock ABI 5.
+
+- `MakeBlockDevice = 2048`
+Create block devices (<code>LANDLOCK_ACCESS_FS_MAKE_BLOCK</code>).
+
+- `MakeCharacterDevice = 64`
+Create character devices (<code>LANDLOCK_ACCESS_FS_MAKE_CHAR</code>).
+
+- `MakeDirectory = 128`
+Create directories (<code>LANDLOCK_ACCESS_FS_MAKE_DIR</code>).
+
+- `MakeFifo = 1024`
+Create FIFOs (<code>LANDLOCK_ACCESS_FS_MAKE_FIFO</code>).
+
+- `MakeRegularFile = 256`
+Create regular files (<code>LANDLOCK_ACCESS_FS_MAKE_REG</code>).
+
+- `MakeSocket = 512`
+Create UNIX-domain sockets (<code>LANDLOCK_ACCESS_FS_MAKE_SOCK</code>).
+
+- `MakeSymbolicLink = 4096`
+Create symbolic links (<code>LANDLOCK_ACCESS_FS_MAKE_SYM</code>).
+
+- `None = 0`
+No Landlock filesystem rights are handled or granted.
+
+- `ReadDirectory = 8`
+Read directory entries (<code>LANDLOCK_ACCESS_FS_READ_DIR</code>).
+
+- `ReadExecute = 13`
+Read and execute files and list directories.
+
+- `ReadFile = 4`
+Open files for reading (<code>LANDLOCK_ACCESS_FS_READ_FILE</code>).
+
+- `Refer = 8192`
+Requires Landlock ABI 2.
+
+- `RemoveDirectory = 16`
+Remove directories (<code>LANDLOCK_ACCESS_FS_REMOVE_DIR</code>).
+
+- `RemoveFile = 32`
+Remove non-directory files (<code>LANDLOCK_ACCESS_FS_REMOVE_FILE</code>).
+
+- `Truncate = 16384`
+Requires Landlock ABI 3.
+
+- `WriteFile = 2`
+Open files for writing (<code>LANDLOCK_ACCESS_FS_WRITE_FILE</code>).
+
+## Enum LandlockNetworkAccess
+
+Landlock TCP rights (ABI 4); values are the kernel uapi bits and wire contract.
+
+```csharp
+[Flags]
+public enum LandlockNetworkAccess
+```
+
+### Fields
+
+- `BindTcp = 1`
+Bind TCP sockets to a local port (<code>LANDLOCK_ACCESS_NET_BIND_TCP</code>).
+
+- `ConnectTcp = 2`
+Connect TCP sockets to a remote port (<code>LANDLOCK_ACCESS_NET_CONNECT_TCP</code>).
+
+- `None = 0`
+No Landlock network rights are handled or granted.
+
+## Class LandlockPathRule
+
+Allows <code class="paramref">Access</code> beneath <code class="paramref">Path</code>, a path inside the sandbox resolved after the
+
+```csharp
+public sealed record LandlockPathRule : IEquatable<LandlockPathRule>
+```
+
+### Constructors
+
+#### LandlockPathRule(string, LandlockFileSystemAccess, bool)
+
+Allows <code class="paramref">Access</code> beneath <code class="paramref">Path</code>, a path inside the sandbox resolved after the
+
+```csharp
+public LandlockPathRule(string Path, LandlockFileSystemAccess Access, bool Optional = false)
+```
+
+### Properties
+
+#### Access
+
+The filesystem rights granted beneath the path.
+
+```csharp
+public LandlockFileSystemAccess Access { get; init; }
+```
+
+#### Optional
+
+Whether a missing path is skipped instead of failing the launch.
+
+```csharp
+public bool Optional { get; init; }
+```
+
+#### Path
+
+The absolute normalized path inside the sandbox.
+
+```csharp
+public string Path { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public LandlockPathRule <Clone>$()
+```
+
+#### Deconstruct(out string, out LandlockFileSystemAccess, out bool)
+
+```csharp
+public void Deconstruct(out string Path, out LandlockFileSystemAccess Access, out bool Optional)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(LandlockPathRule?)
+
+```csharp
+public bool Equals(LandlockPathRule? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(LandlockPathRule?, LandlockPathRule?)
+
+```csharp
+public static bool operator ==(LandlockPathRule? left, LandlockPathRule? right)
+```
+
+#### operator !=(LandlockPathRule?, LandlockPathRule?)
+
+```csharp
+public static bool operator !=(LandlockPathRule? left, LandlockPathRule? right)
+```
+
+## Class LandlockPolicy
+
+An unprivileged Landlock ruleset applied by the launcher immediately before seccomp and exec (FEAT-20-014).
+
+```csharp
+public sealed class LandlockPolicy
+```
+
+### Properties
+
+#### HandledFileSystem
+
+The filesystem rights this ruleset handles and denies unless a path rule grants them.
+
+```csharp
+public LandlockFileSystemAccess HandledFileSystem { get; }
+```
+
+#### HandledNetwork
+
+The TCP rights this ruleset handles and denies unless a port rule grants them.
+
+```csharp
+public LandlockNetworkAccess HandledNetwork { get; }
+```
+
+#### PathRules
+
+The path rules granted by this policy.
+
+```csharp
+public IReadOnlyList<LandlockPathRule> PathRules { get; }
+```
+
+#### PortRules
+
+The TCP port rules granted by this policy.
+
+```csharp
+public IReadOnlyList<LandlockPortRule> PortRules { get; }
+```
+
+#### RequiredAbiVersion
+
+The minimum Landlock ABI version that can enforce this policy.
+
+```csharp
+public int RequiredAbiVersion { get; }
+```
+
+#### Scopes
+
+The IPC scopes this ruleset handles for the whole Landlock domain.
+
+```csharp
+public LandlockScopes Scopes { get; }
+```
+
+### Methods
+
+#### Create(LandlockFileSystemAccess, LandlockNetworkAccess, LandlockScopes, IEnumerable<LandlockPathRule>?, IEnumerable<LandlockPortRule>?)
+
+Creates a validated ruleset; every rule's rights must be a subset of the handled rights.
+
+```csharp
+public static LandlockPolicy Create(LandlockFileSystemAccess handledFileSystem, LandlockNetworkAccess handledNetwork = LandlockNetworkAccess.None, LandlockScopes scopes = LandlockScopes.None, IEnumerable<LandlockPathRule>? paths = null, IEnumerable<LandlockPortRule>? ports = null)
+```
+
+#### QueryAbiVersion()
+
+Returns the running kernel's Landlock ABI version, or 0 when Landlock is not built in or not enabled in the
+
+```csharp
+public static int QueryAbiVersion()
+```
+
+## Class LandlockPortRule
+
+Allows <code class="paramref">Access</code> for TCP port <code class="paramref">Port</code>.
+
+```csharp
+public sealed record LandlockPortRule : IEquatable<LandlockPortRule>
+```
+
+### Constructors
+
+#### LandlockPortRule(ushort, LandlockNetworkAccess)
+
+Allows <code class="paramref">Access</code> for TCP port <code class="paramref">Port</code>.
+
+```csharp
+public LandlockPortRule(ushort Port, LandlockNetworkAccess Access)
+```
+
+### Properties
+
+#### Access
+
+The TCP rights granted for the port.
+
+```csharp
+public LandlockNetworkAccess Access { get; init; }
+```
+
+#### Port
+
+The TCP port the rule grants.
+
+```csharp
+public ushort Port { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public LandlockPortRule <Clone>$()
+```
+
+#### Deconstruct(out ushort, out LandlockNetworkAccess)
+
+```csharp
+public void Deconstruct(out ushort Port, out LandlockNetworkAccess Access)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(LandlockPortRule?)
+
+```csharp
+public bool Equals(LandlockPortRule? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(LandlockPortRule?, LandlockPortRule?)
+
+```csharp
+public static bool operator ==(LandlockPortRule? left, LandlockPortRule? right)
+```
+
+#### operator !=(LandlockPortRule?, LandlockPortRule?)
+
+```csharp
+public static bool operator !=(LandlockPortRule? left, LandlockPortRule? right)
+```
+
+## Enum LandlockScopes
+
+Landlock IPC scopes (ABI 6); values are the kernel uapi bits and wire contract.
+
+```csharp
+[Flags]
+public enum LandlockScopes
+```
+
+### Fields
+
+- `AbstractUnixSocket = 1`
+Denies connecting to abstract UNIX sockets created outside the sandbox's Landlock domain.
+
+- `None = 0`
+No Landlock IPC scopes are handled.
+
+- `Signal = 2`
+Denies signalling processes outside the sandbox's Landlock domain.
+
+## Class ProcessDescriptor
+
+Low-level Linux process-descriptor (pidfd) operations. A pidfd names exactly one
+
+```csharp
+public static class ProcessDescriptor
+```
+
+### Methods
+
+#### Close(int)
+
+Closes a descriptor returned by <xref href="Mauve.Sandbox.ProcessDescriptor.Open(System.Int32)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static void Close(int processDescriptor)
+```
+
+#### HasExited(int)
+
+Reports, without blocking, whether the process behind the pidfd has exited.
+
+```csharp
+public static bool HasExited(int processDescriptor)
+```
+
+#### InterpretPoll(int, short)
+
+Decides whether a <code>poll</code> result on a pidfd proves the process exited.
+
+```csharp
+public static bool InterpretPoll(int readyDescriptors, short returnedEvents)
+```
+
+#### Open(int)
+
+Opens a close-on-exec pidfd for <code class="paramref">processId</code>.
+
+```csharp
+public static int Open(int processId)
+```
+
+#### SendSignal(int, int)
+
+Sends <code class="paramref">signal</code> through the pidfd (<code>pidfd_send_signal</code>).
+
+```csharp
+public static void SendSignal(int processDescriptor, int signal)
+```
+
+#### TryGetTerminationStatus(int, out int?, out int?)
+
+Reads the termination status of an exited child without reaping it
+
+```csharp
+public static bool TryGetTerminationStatus(int processDescriptor, out int? exitCode, out int? terminatingSignal)
+```
+
+#### TryReap(int, out int?, out int?)
+
+Reaps an exited child through its pidfd and returns its status. Returns false when the
+
+```csharp
+public static bool TryReap(int processDescriptor, out int? exitCode, out int? terminatingSignal)
+```
+
+## Enum SandboxBarrier
+
+Barriers at which the launcher pauses until the caller continues.
+
+```csharp
+public enum SandboxBarrier
+```
+
+### Fields
+
+- `AfterNamespaces = 1`
+Namespaces exist and id maps are written; the root and mounts are not prepared yet.
+
+- `BeforeExec = 2`
+The workload is fully confined except for seccomp and is about to exec.
+
+- `None = 0`
+No barrier; not valid on the wire.
+
+## Struct SandboxBarrierContext
+
+Context passed to a barrier hook.
+
+```csharp
+public readonly struct SandboxBarrierContext : IEquatable<SandboxBarrierContext>
+```
+
+### Constructors
+
+#### SandboxBarrierContext(SandboxBarrier, int)
+
+Context passed to a barrier hook.
+
+```csharp
+public SandboxBarrierContext(SandboxBarrier Barrier, int ProcessId)
+```
+
+### Properties
+
+#### Barrier
+
+The barrier reached.
+
+```csharp
+public SandboxBarrier Barrier { get; init; }
+```
+
+#### ProcessId
+
+For <xref href="Mauve.Sandbox.SandboxBarrier.AfterNamespaces" data-throw-if-not-resolved="false"></xref>, the host PID of a process inside the new
+
+```csharp
+public int ProcessId { get; init; }
+```
+
+### Methods
+
+#### Deconstruct(out SandboxBarrier, out int)
+
+```csharp
+public void Deconstruct(out SandboxBarrier Barrier, out int ProcessId)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(SandboxBarrierContext)
+
+```csharp
+public bool Equals(SandboxBarrierContext other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxBarrierContext, SandboxBarrierContext)
+
+```csharp
+public static bool operator ==(SandboxBarrierContext left, SandboxBarrierContext right)
+```
+
+#### operator !=(SandboxBarrierContext, SandboxBarrierContext)
+
+```csharp
+public static bool operator !=(SandboxBarrierContext left, SandboxBarrierContext right)
+```
+
+## Class SandboxBpf
+
+Attaches the cgroup eBPF policies to a caller-owned cgroup v2 directory (FEAT-20-015, FEAT-20-016).
+
+```csharp
+public static class SandboxBpf
+```
+
+### Methods
+
+#### AttachDevicePolicy(SafeHandle, SandboxDevicePolicy)
+
+Attaches a device allowlist to the cgroup directory opened as <code class="paramref">cgroup</code>.
+
+```csharp
+public static void AttachDevicePolicy(SafeHandle cgroup, SandboxDevicePolicy policy)
+```
+
+#### AttachEgressPolicy(SafeHandle, SandboxEgressPolicy)
+
+Attaches an egress policy (IPv4/IPv6 connect and UDP sendmsg) to the cgroup directory opened as <code class="paramref">cgroup</code>.
+
+```csharp
+public static void AttachEgressPolicy(SafeHandle cgroup, SandboxEgressPolicy policy)
+```
+
+## Class SandboxBuilder
+
+Fluent builder for <xref href="Mauve.Sandbox.SandboxSpec" data-throw-if-not-resolved="false"></xref>. <xref href="Mauve.Sandbox.SandboxBuilder.Build" data-throw-if-not-resolved="false"></xref> applies the same validation as the
+
+```csharp
+public sealed class SandboxBuilder
+```
+
+### Remarks
+
+Defaults: <xref href="Mauve.Sandbox.SandboxPrivilege.Auto" data-throw-if-not-resolved="false"></xref>, every namespace, an isolated network with loopback up,
+
+### Methods
+
+#### AddCapability(SandboxCapability)
+
+Retains <code class="paramref">capability</code>; every other capability is dropped from every set.
+
+```csharp
+public SandboxBuilder AddCapability(SandboxCapability capability)
+```
+
+#### AddMount(SandboxMount)
+
+Appends a mount; mounts are applied in order.
+
+```csharp
+public SandboxBuilder AddMount(SandboxMount mount)
+```
+
+#### Build()
+
+Validates the configuration and produces an immutable spec.
+
+```csharp
+public SandboxSpec Build()
+```
+
+#### Create(string, params IEnumerable<string>)
+
+Starts a spec for a new sandbox running <code class="paramref">executable</code> (an absolute path inside the
+
+```csharp
+public static SandboxBuilder Create(string executable, params IEnumerable<string> arguments)
+```
+
+#### JoinExisting(SafeHandle, SafeHandle, string, params IEnumerable<string>)
+
+Starts a spec that runs a command inside an existing sandbox (exec-into). The launcher joins the
+
+```csharp
+public static SandboxBuilder JoinExisting(SafeHandle processHandle, SafeHandle cgroup, string executable, params IEnumerable<string> arguments)
+```
+
+#### MapGroupIds(uint, uint, uint)
+
+Adds a group ID range mapping from the sandbox namespace to the parent namespace.
+
+```csharp
+public SandboxBuilder MapGroupIds(uint inside, uint outside, uint count = 1)
+```
+
+#### MapUserIds(uint, uint, uint)
+
+Adds a user ID range mapping from the sandbox namespace to the parent namespace.
+
+```csharp
+public SandboxBuilder MapUserIds(uint inside, uint outside, uint count = 1)
+```
+
+#### WithAmbientCapabilities(bool)
+
+Raises the retained capabilities into the ambient set so a non-root workload holds them.
+
+```csharp
+public SandboxBuilder WithAmbientCapabilities(bool ambient = true)
+```
+
+#### WithCgroup(SafeHandle)
+
+Places the workload in a caller-prepared cgroup2 directory (a descriptor; the caller keeps
+
+```csharp
+public SandboxBuilder WithCgroup(SafeHandle cgroupDirectory)
+```
+
+#### WithDescriptor(int, SandboxDescriptor)
+
+Configures what descriptor <code class="paramref">target</code> refers to inside the sandbox.
+
+```csharp
+public SandboxBuilder WithDescriptor(int target, SandboxDescriptor descriptor)
+```
+
+#### WithEnvironment(string, string)
+
+Sets one environment variable; the workload never inherits the caller's environment.
+
+```csharp
+public SandboxBuilder WithEnvironment(string name, string value)
+```
+
+#### WithHooks(SandboxHooks)
+
+Sets lifecycle hooks for barriers, exec, exit, and launch failures.
+
+```csharp
+public SandboxBuilder WithHooks(SandboxHooks hooks)
+```
+
+#### WithHostname(string)
+
+Sets the hostname; requires the UTS namespace.
+
+```csharp
+public SandboxBuilder WithHostname(string hostname)
+```
+
+#### WithIdentity(uint, uint, bool)
+
+Sets the workload's uid and gid inside the sandbox.
+
+```csharp
+public SandboxBuilder WithIdentity(uint userId, uint groupId, bool allowRoot = false)
+```
+
+#### WithLandlock(LandlockPolicy)
+
+Applies an unprivileged Landlock ruleset in the workload immediately before seccomp and exec (FEAT-20-014).
+
+```csharp
+public SandboxBuilder WithLandlock(LandlockPolicy policy)
+```
+
+#### WithLifetime(SandboxLifetime)
+
+Sets whether the launcher supervises the workload after exec.
+
+```csharp
+public SandboxBuilder WithLifetime(SandboxLifetime lifetime)
+```
+
+#### WithManagedCgroup(SandboxCgroupOptions)
+
+Creates a dedicated cgroup per launch under <xref href="Mauve.Sandbox.SandboxCgroupOptions.ParentDirectory" data-throw-if-not-resolved="false"></xref>, writes and
+
+```csharp
+public SandboxBuilder WithManagedCgroup(SandboxCgroupOptions options)
+```
+
+#### WithNamespaces(SandboxNamespaces)
+
+Sets the namespaces. The network bit is derived from <xref href="Mauve.Sandbox.SandboxBuilder.WithNetwork(Mauve.Sandbox.SandboxNetwork)" data-throw-if-not-resolved="false"></xref> and ignored here.
+
+```csharp
+public SandboxBuilder WithNamespaces(SandboxNamespaces namespaces)
+```
+
+#### WithNetwork(SandboxNetwork)
+
+Sets whether the sandbox creates, joins, or shares a network namespace.
+
+```csharp
+public SandboxBuilder WithNetwork(SandboxNetwork network)
+```
+
+#### WithPathSearch(bool)
+
+Resolves a bare executable name through the sandbox's <code>PATH</code> (execvp semantics).
+
+```csharp
+public SandboxBuilder WithPathSearch(bool search = true)
+```
+
+#### WithPrivilege(SandboxPrivilege)
+
+Sets the privilege mode required for launch.
+
+```csharp
+public SandboxBuilder WithPrivilege(SandboxPrivilege privilege)
+```
+
+#### WithResourceLimit(SandboxResource, ulong, ulong)
+
+Sets one Linux resource limit applied before exec.
+
+```csharp
+public SandboxBuilder WithResourceLimit(SandboxResource resource, ulong soft, ulong hard)
+```
+
+#### WithRootAdoption(SandboxRootAdoption, string?)
+
+Configures root adoption for callers whose root mount has no parent (for example an initramfs PID 1):
+
+```csharp
+public SandboxBuilder WithRootAdoption(SandboxRootAdoption adoption, string? path = null)
+```
+
+#### WithRootFileSystem(string, bool)
+
+Sets the directory that becomes the sandbox root (bind-mounted and pivoted into).
+
+```csharp
+public SandboxBuilder WithRootFileSystem(string path, bool readOnly = false)
+```
+
+#### WithRootFileSystem(string, SandboxMountOptions)
+
+Sets the directory that becomes the sandbox root (bind-mounted and pivoted into), with root mount
+
+```csharp
+public SandboxBuilder WithRootFileSystem(string path, SandboxMountOptions options)
+```
+
+#### WithRootFileSystemHandle(SafeHandle, SandboxMountOptions)
+
+Sets a caller-owned open directory as the sandbox root. This requires
+
+```csharp
+public SandboxBuilder WithRootFileSystemHandle(SafeHandle directory, SandboxMountOptions options)
+```
+
+#### WithRootFileSystemMount(string, string, IReadOnlyList<SandboxFileSystemParameter>, SandboxMountOptions)
+
+Sets a new-mount-API filesystem that becomes the sandbox root. Mutually exclusive with
+
+```csharp
+public SandboxBuilder WithRootFileSystemMount(string fileSystemType, string source, IReadOnlyList<SandboxFileSystemParameter> parameters, SandboxMountOptions options = SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+```
+
+#### WithSeccomp(SeccompPolicy)
+
+Sets the mandatory seccomp policy compiled before exec.
+
+```csharp
+public SandboxBuilder WithSeccomp(SeccompPolicy policy)
+```
+
+#### WithStandardError(SandboxDescriptor)
+
+Configures descriptor 2 inside the sandbox.
+
+```csharp
+public SandboxBuilder WithStandardError(SandboxDescriptor descriptor)
+```
+
+#### WithStandardInput(SandboxDescriptor)
+
+Configures descriptor 0 inside the sandbox.
+
+```csharp
+public SandboxBuilder WithStandardInput(SandboxDescriptor descriptor)
+```
+
+#### WithStandardOutput(SandboxDescriptor)
+
+Configures descriptor 1 inside the sandbox.
+
+```csharp
+public SandboxBuilder WithStandardOutput(SandboxDescriptor descriptor)
+```
+
+#### WithTrustedNamespaceHost()
+
+Configures a trusted rootless namespace host, not an untrusted workload. Inherited supplementary
+
+```csharp
+public SandboxBuilder WithTrustedNamespaceHost()
+```
+
+#### WithWorkingDirectory(string)
+
+Sets the workload working directory inside the sandbox.
+
+```csharp
+public SandboxBuilder WithWorkingDirectory(string path)
+```
+
+## Enum SandboxCapability
+
+Linux capabilities (numbering from linux/capability.h).
+
+```csharp
+public enum SandboxCapability
+```
+
+### Fields
+
+- `AuditControl = 30`
+Linux <code>CAP_AUDIT_CONTROL</code>.
+
+- `AuditRead = 37`
+Linux <code>CAP_AUDIT_READ</code>.
+
+- `AuditWrite = 29`
+Linux <code>CAP_AUDIT_WRITE</code>.
+
+- `BlockSuspend = 36`
+Linux <code>CAP_BLOCK_SUSPEND</code>.
+
+- `Bpf = 39`
+Linux <code>CAP_BPF</code>.
+
+- `CheckpointRestore = 40`
+Linux <code>CAP_CHECKPOINT_RESTORE</code>.
+
+- `Chown = 0`
+Linux <code>CAP_CHOWN</code>.
+
+- `DacOverride = 1`
+Linux <code>CAP_DAC_OVERRIDE</code>.
+
+- `DacReadSearch = 2`
+Linux <code>CAP_DAC_READ_SEARCH</code>.
+
+- `Fowner = 3`
+Linux <code>CAP_FOWNER</code>.
+
+- `Fsetid = 4`
+Linux <code>CAP_FSETID</code>.
+
+- `IpcLock = 14`
+Linux <code>CAP_IPC_LOCK</code>.
+
+- `IpcOwner = 15`
+Linux <code>CAP_IPC_OWNER</code>.
+
+- `Kill = 5`
+Linux <code>CAP_KILL</code>.
+
+- `Lease = 28`
+Linux <code>CAP_LEASE</code>.
+
+- `LinuxImmutable = 9`
+Linux <code>CAP_LINUX_IMMUTABLE</code>.
+
+- `MacAdmin = 33`
+Linux <code>CAP_MAC_ADMIN</code>.
+
+- `MacOverride = 32`
+Linux <code>CAP_MAC_OVERRIDE</code>.
+
+- `Mknod = 27`
+Linux <code>CAP_MKNOD</code>.
+
+- `NetAdmin = 12`
+Linux <code>CAP_NET_ADMIN</code>.
+
+- `NetBindService = 10`
+Linux <code>CAP_NET_BIND_SERVICE</code>.
+
+- `NetBroadcast = 11`
+Linux <code>CAP_NET_BROADCAST</code>.
+
+- `NetRaw = 13`
+Linux <code>CAP_NET_RAW</code>.
+
+- `Perfmon = 38`
+Linux <code>CAP_PERFMON</code>.
+
+- `Setfcap = 31`
+Linux <code>CAP_SETFCAP</code>.
+
+- `Setgid = 6`
+Linux <code>CAP_SETGID</code>.
+
+- `Setpcap = 8`
+Linux <code>CAP_SETPCAP</code>.
+
+- `Setuid = 7`
+Linux <code>CAP_SETUID</code>.
+
+- `SysAdmin = 21`
+Linux <code>CAP_SYS_ADMIN</code>.
+
+- `SysBoot = 22`
+Linux <code>CAP_SYS_BOOT</code>.
+
+- `SysChroot = 18`
+Linux <code>CAP_SYS_CHROOT</code>.
+
+- `SysModule = 16`
+Linux <code>CAP_SYS_MODULE</code>.
+
+- `SysNice = 23`
+Linux <code>CAP_SYS_NICE</code>.
+
+- `SysPacct = 20`
+Linux <code>CAP_SYS_PACCT</code>.
+
+- `SysPtrace = 19`
+Linux <code>CAP_SYS_PTRACE</code>.
+
+- `SysRawio = 17`
+Linux <code>CAP_SYS_RAWIO</code>.
+
+- `SysResource = 24`
+Linux <code>CAP_SYS_RESOURCE</code>.
+
+- `SysTime = 25`
+Linux <code>CAP_SYS_TIME</code>.
+
+- `SysTtyConfig = 26`
+Linux <code>CAP_SYS_TTY_CONFIG</code>.
+
+- `Syslog = 34`
+Linux <code>CAP_SYSLOG</code>.
+
+- `WakeAlarm = 35`
+Linux <code>CAP_WAKE_ALARM</code>.
+
+## Class SandboxCapturedOutput
+
+Raw stdout and stderr retained by bounded capture.
+
+```csharp
+public sealed record SandboxCapturedOutput : IEquatable<SandboxCapturedOutput>
+```
+
+### Constructors
+
+#### SandboxCapturedOutput(ReadOnlyMemory<byte>, ReadOnlyMemory<byte>, bool)
+
+Raw stdout and stderr retained by bounded capture.
+
+```csharp
+public SandboxCapturedOutput(ReadOnlyMemory<byte> StandardOutput, ReadOnlyMemory<byte> StandardError, bool Truncated)
+```
+
+### Properties
+
+#### StandardError
+
+The retained prefix of stderr.
+
+```csharp
+public ReadOnlyMemory<byte> StandardError { get; init; }
+```
+
+#### StandardOutput
+
+The retained prefix of stdout.
+
+```csharp
+public ReadOnlyMemory<byte> StandardOutput { get; init; }
+```
+
+#### Truncated
+
+Whether bytes were discarded after the combined limit was reached.
+
+```csharp
+public bool Truncated { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SandboxCapturedOutput <Clone>$()
+```
+
+#### Deconstruct(out ReadOnlyMemory<byte>, out ReadOnlyMemory<byte>, out bool)
+
+```csharp
+public void Deconstruct(out ReadOnlyMemory<byte> StandardOutput, out ReadOnlyMemory<byte> StandardError, out bool Truncated)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SandboxCapturedOutput?)
+
+```csharp
+public bool Equals(SandboxCapturedOutput? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxCapturedOutput?, SandboxCapturedOutput?)
+
+```csharp
+public static bool operator ==(SandboxCapturedOutput? left, SandboxCapturedOutput? right)
+```
+
+#### operator !=(SandboxCapturedOutput?, SandboxCapturedOutput?)
+
+```csharp
+public static bool operator !=(SandboxCapturedOutput? left, SandboxCapturedOutput? right)
+```
+
+## Class SandboxCgroup
+
+A cgroup v2 directory created and owned by the library: exclusive creation, verified limits, optional
+
+```csharp
+public sealed class SandboxCgroup : IAsyncDisposable
+```
+
+### Properties
+
+#### Handle
+
+An O_DIRECTORY handle to the cgroup, valid until disposal.
+
+```csharp
+public SafeFileHandle Handle { get; }
+```
+
+#### Path
+
+The cgroup directory.
+
+```csharp
+public string Path { get; }
+```
+
+### Methods
+
+#### Create(SandboxCgroupOptions)
+
+Creates a uniquely named cgroup under <xref href="Mauve.Sandbox.SandboxCgroupOptions.ParentDirectory" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static SandboxCgroup Create(SandboxCgroupOptions options)
+```
+
+#### DisposeAsync()
+
+Removes processes and the directory. Usage remains readable until this completes.
+
+```csharp
+public ValueTask DisposeAsync()
+```
+
+#### IsPopulated()
+
+True while at least one process is a member (<code>cgroup.events populated</code>).
+
+```csharp
+public bool IsPopulated()
+```
+
+#### KillAsync(CancellationToken)
+
+Kills every member through <code>cgroup.kill</code> and waits until the cgroup is empty.
+
+```csharp
+public Task KillAsync(CancellationToken cancellationToken)
+```
+
+#### ReadUsage()
+
+Reads the cgroup's resource usage.
+
+```csharp
+public SandboxCgroupUsage ReadUsage()
+```
+
+## Class SandboxCgroupLimits
+
+cgroup v2 limits written to a managed cgroup. Each configured limit is written and read back;
+
+```csharp
+public sealed record SandboxCgroupLimits : IEquatable<SandboxCgroupLimits>
+```
+
+### Constructors
+
+#### SandboxCgroupLimits()
+
+```csharp
+public SandboxCgroupLimits()
+```
+
+### Properties
+
+#### CpuPeriod
+
+<code>cpu.max</code> period (1 ms..1 s); defaults to 100 ms when only a quota is set.
+
+```csharp
+public TimeSpan? CpuPeriod { get; init; }
+```
+
+#### CpuQuota
+
+<code>cpu.max</code> quota per <xref href="Mauve.Sandbox.SandboxCgroupLimits.CpuPeriod" data-throw-if-not-resolved="false"></xref>; for example 50 ms per 100 ms is half a CPU.
+
+```csharp
+public TimeSpan? CpuQuota { get; init; }
+```
+
+#### CpuWeight
+
+<code>cpu.weight</code> (1..10000; the kernel default is 100).
+
+```csharp
+public int? CpuWeight { get; init; }
+```
+
+#### MemoryMaxBytes
+
+<code>memory.max</code> in bytes (rounded down to the page size by the kernel).
+
+```csharp
+public long? MemoryMaxBytes { get; init; }
+```
+
+#### MemorySwapMaxBytes
+
+<code>memory.swap.max</code> in bytes; zero disables swap for the sandbox.
+
+```csharp
+public long? MemorySwapMaxBytes { get; init; }
+```
+
+#### PidsMax
+
+<code>pids.max</code>: the maximum number of tasks in the sandbox.
+
+```csharp
+public int? PidsMax { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SandboxCgroupLimits <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SandboxCgroupLimits?)
+
+```csharp
+public bool Equals(SandboxCgroupLimits? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxCgroupLimits?, SandboxCgroupLimits?)
+
+```csharp
+public static bool operator ==(SandboxCgroupLimits? left, SandboxCgroupLimits? right)
+```
+
+#### operator !=(SandboxCgroupLimits?, SandboxCgroupLimits?)
+
+```csharp
+public static bool operator !=(SandboxCgroupLimits? left, SandboxCgroupLimits? right)
+```
+
+## Class SandboxCgroupOptions
+
+Configuration for a cgroup the library creates per launch (see <xref href="Mauve.Sandbox.SandboxBuilder.WithManagedCgroup(Mauve.Sandbox.SandboxCgroupOptions)" data-throw-if-not-resolved="false"></xref>).
+
+```csharp
+public sealed class SandboxCgroupOptions
+```
+
+### Constructors
+
+#### SandboxCgroupOptions()
+
+```csharp
+public SandboxCgroupOptions()
+```
+
+### Properties
+
+#### Devices
+
+A cgroup device allowlist (eBPF, root only). Null leaves device access to the mount policy.
+
+```csharp
+public SandboxDevicePolicy? Devices { get; init; }
+```
+
+#### DrainTimeout
+
+How long disposal waits for <code>cgroup.kill</code> to empty the cgroup before removing it.
+
+```csharp
+public TimeSpan DrainTimeout { get; init; }
+```
+
+#### Egress
+
+A cgroup network egress policy (eBPF, root only). Null leaves egress to the network namespace.
+
+```csharp
+public SandboxEgressPolicy? Egress { get; init; }
+```
+
+#### EnableControllers
+
+Enables missing controllers in the parent's <code>cgroup.subtree_control</code>; otherwise they must already be enabled.
+
+```csharp
+public bool EnableControllers { get; init; }
+```
+
+#### Limits
+
+The limits written and verified in each managed cgroup.
+
+```csharp
+public SandboxCgroupLimits Limits { get; init; }
+```
+
+#### NamePrefix
+
+Name prefix; each launch creates <code>&lt;prefix&gt;-&lt;pid&gt;-&lt;sequence&gt;</code> exclusively.
+
+```csharp
+public string NamePrefix { get; init; }
+```
+
+#### ParentDirectory
+
+The existing cgroup v2 parent directory. It must be delegated to the caller (writable) and must not
+
+```csharp
+public required string ParentDirectory { get; init; }
+```
+
+## Class SandboxCgroupUsage
+
+Resource usage read from a cgroup's accounting files. Fields are null when the kernel lacks the file.
+
+```csharp
+public sealed record SandboxCgroupUsage : IEquatable<SandboxCgroupUsage>
+```
+
+### Constructors
+
+#### SandboxCgroupUsage(long?, TimeSpan?, TimeSpan?, TimeSpan?, long?, long?)
+
+Resource usage read from a cgroup's accounting files. Fields are null when the kernel lacks the file.
+
+```csharp
+public SandboxCgroupUsage(long? MemoryPeakBytes, TimeSpan? CpuUsage, TimeSpan? CpuUser, TimeSpan? CpuSystem, long? PidsPeak, long? OomKills)
+```
+
+### Properties
+
+#### CpuSystem
+
+<code>cpu.stat system_usec</code>.
+
+```csharp
+public TimeSpan? CpuSystem { get; init; }
+```
+
+#### CpuUsage
+
+<code>cpu.stat usage_usec</code>.
+
+```csharp
+public TimeSpan? CpuUsage { get; init; }
+```
+
+#### CpuUser
+
+<code>cpu.stat user_usec</code>.
+
+```csharp
+public TimeSpan? CpuUser { get; init; }
+```
+
+#### MemoryPeakBytes
+
+<code>memory.peak</code>.
+
+```csharp
+public long? MemoryPeakBytes { get; init; }
+```
+
+#### OomKills
+
+<code>memory.events oom_kill</code>.
+
+```csharp
+public long? OomKills { get; init; }
+```
+
+#### PidsPeak
+
+<code>pids.peak</code>.
+
+```csharp
+public long? PidsPeak { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SandboxCgroupUsage <Clone>$()
+```
+
+#### Deconstruct(out long?, out TimeSpan?, out TimeSpan?, out TimeSpan?, out long?, out long?)
+
+```csharp
+public void Deconstruct(out long? MemoryPeakBytes, out TimeSpan? CpuUsage, out TimeSpan? CpuUser, out TimeSpan? CpuSystem, out long? PidsPeak, out long? OomKills)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SandboxCgroupUsage?)
+
+```csharp
+public bool Equals(SandboxCgroupUsage? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### Read(string)
+
+Reads usage from a cgroup v2 directory. Missing accounting files yield null fields.
+
+```csharp
+public static SandboxCgroupUsage Read(string cgroupDirectory)
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxCgroupUsage?, SandboxCgroupUsage?)
+
+```csharp
+public static bool operator ==(SandboxCgroupUsage? left, SandboxCgroupUsage? right)
+```
+
+#### operator !=(SandboxCgroupUsage?, SandboxCgroupUsage?)
+
+```csharp
+public static bool operator !=(SandboxCgroupUsage? left, SandboxCgroupUsage? right)
+```
+
+## Enum SandboxCloneOptions
+
+Clone behavior for <xref href="Mauve.Sandbox.SandboxFileOperationBatchBuilder.CloneTree(System.Int32%2cSystem.String%2cSystem.Int32%2cSystem.String%2cMauve.Sandbox.SandboxCloneOptions)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+[Flags]
+public enum SandboxCloneOptions
+```
+
+### Fields
+
+- `None = 0`
+Use reflink when available, then copy fallbacks.
+
+- `RequireReflink = 1`
+Fail if the kernel/filesystem cannot create a reflink.
+
+## Class SandboxDescriptor
+
+What a target descriptor number refers to inside the sandbox. Descriptors that are not
+
+```csharp
+public sealed class SandboxDescriptor
+```
+
+### Properties
+
+#### Access
+
+The access mode exposed to the sandbox.
+
+```csharp
+public SandboxDescriptorAccess Access { get; }
+```
+
+### Methods
+
+#### Close()
+
+The descriptor is closed in the sandbox.
+
+```csharp
+public static SandboxDescriptor Close()
+```
+
+#### FromParent(int, SandboxDescriptorAccess, bool)
+
+Forwards one of the caller's own descriptors (for example 1 to share the caller's stdout).
+
+```csharp
+public static SandboxDescriptor FromParent(int descriptor, SandboxDescriptorAccess access, bool allowUnsafe = false)
+```
+
+#### Full(SandboxDescriptorAccess)
+
+The sandbox's own <code>/dev/full</code>.
+
+```csharp
+public static SandboxDescriptor Full(SandboxDescriptorAccess access)
+```
+
+#### Inherit(SafeHandle, SandboxDescriptorAccess, bool)
+
+Exposes a caller-owned descriptor (pipe, socket, memfd, regular file). The caller keeps
+
+```csharp
+public static SandboxDescriptor Inherit(SafeHandle handle, SandboxDescriptorAccess access, bool allowUnsafe = false)
+```
+
+#### Null(SandboxDescriptorAccess)
+
+The sandbox's own <code>/dev/null</code>.
+
+```csharp
+public static SandboxDescriptor Null(SandboxDescriptorAccess access)
+```
+
+#### Pipe(SandboxPipeDirection)
+
+A new pipe per launch; the caller end is returned by <xref href="Mauve.Sandbox.SandboxProcess.TakePipe(System.Int32)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static SandboxDescriptor Pipe(SandboxPipeDirection direction)
+```
+
+#### SandboxPath(string, SandboxDescriptorAccess, SandboxOpenOptions, uint)
+
+A file the launcher opens inside the sandbox root (after pivot, with the sandbox identity).
+
+```csharp
+public static SandboxDescriptor SandboxPath(string path, SandboxDescriptorAccess access, SandboxOpenOptions options = SandboxOpenOptions.None, uint mode = 420)
+```
+
+#### Zero(SandboxDescriptorAccess)
+
+The sandbox's own <code>/dev/zero</code>.
+
+```csharp
+public static SandboxDescriptor Zero(SandboxDescriptorAccess access)
+```
+
+## Enum SandboxDescriptorAccess
+
+Access mode a descriptor exposes to the sandbox.
+
+```csharp
+public enum SandboxDescriptorAccess
+```
+
+### Fields
+
+- `None = 0`
+Not a valid access mode; rejected.
+
+- `Read = 1`
+Expose the descriptor for reading.
+
+- `ReadWrite = 3`
+Expose the descriptor for both reading and writing.
+
+- `Write = 2`
+Expose the descriptor for writing.
+
+## Enum SandboxDeviceAccess
+
+Device operations governed by the cgroup device program.
+
+```csharp
+[Flags]
+public enum SandboxDeviceAccess
+```
+
+### Fields
+
+- `MakeNode = 1`
+Creating a device node.
+
+- `None = 0`
+No device operations are allowed.
+
+- `Read = 2`
+Opening the device for reading.
+
+- `ReadWrite = 6`
+Opening the device for both reading and writing.
+
+- `Write = 4`
+Opening the device for writing.
+
+## Class SandboxDevicePolicy
+
+A cgroup device allowlist (BPF_PROG_TYPE_CGROUP_DEVICE): a device open or mknod is permitted only
+
+```csharp
+public sealed class SandboxDevicePolicy
+```
+
+### Fields
+
+#### MaximumRules
+
+The maximum number of device rules supported by the verifier-constrained program.
+
+```csharp
+public const int MaximumRules = 64
+```
+
+### Properties
+
+#### DenyAll
+
+Denies every device operation.
+
+```csharp
+public static SandboxDevicePolicy DenyAll { get; }
+```
+
+#### Rules
+
+The ordered device allow rules compiled into the cgroup program.
+
+```csharp
+public IReadOnlyList<SandboxDeviceRule> Rules { get; }
+```
+
+#### StandardCharacterDevices
+
+The memory character devices null (1:3), zero (1:5), full (1:7), random (1:8), and urandom (1:9), read and write only.
+
+```csharp
+public static SandboxDevicePolicy StandardCharacterDevices { get; }
+```
+
+### Methods
+
+#### Allow(IEnumerable<SandboxDeviceRule>)
+
+Creates a device allowlist from validated rules.
+
+```csharp
+public static SandboxDevicePolicy Allow(IEnumerable<SandboxDeviceRule> rules)
+```
+
+## Class SandboxDeviceRule
+
+One allowed device; a null major or minor matches any number.
+
+```csharp
+public sealed record SandboxDeviceRule : IEquatable<SandboxDeviceRule>
+```
+
+### Constructors
+
+#### SandboxDeviceRule(SandboxDeviceType, uint?, uint?, SandboxDeviceAccess)
+
+One allowed device; a null major or minor matches any number.
+
+```csharp
+public SandboxDeviceRule(SandboxDeviceType Type, uint? Major, uint? Minor, SandboxDeviceAccess Access)
+```
+
+### Properties
+
+#### Access
+
+The device operations granted by this rule.
+
+```csharp
+public SandboxDeviceAccess Access { get; init; }
+```
+
+#### Major
+
+The major number to match, or null for any major.
+
+```csharp
+public uint? Major { get; init; }
+```
+
+#### Minor
+
+The minor number to match, or null for any minor.
+
+```csharp
+public uint? Minor { get; init; }
+```
+
+#### Type
+
+The device class to match.
+
+```csharp
+public SandboxDeviceType Type { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SandboxDeviceRule <Clone>$()
+```
+
+#### Deconstruct(out SandboxDeviceType, out uint?, out uint?, out SandboxDeviceAccess)
+
+```csharp
+public void Deconstruct(out SandboxDeviceType Type, out uint? Major, out uint? Minor, out SandboxDeviceAccess Access)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SandboxDeviceRule?)
+
+```csharp
+public bool Equals(SandboxDeviceRule? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxDeviceRule?, SandboxDeviceRule?)
+
+```csharp
+public static bool operator ==(SandboxDeviceRule? left, SandboxDeviceRule? right)
+```
+
+#### operator !=(SandboxDeviceRule?, SandboxDeviceRule?)
+
+```csharp
+public static bool operator !=(SandboxDeviceRule? left, SandboxDeviceRule? right)
+```
+
+## Enum SandboxDeviceType
+
+Device class matched by a <xref href="Mauve.Sandbox.SandboxDeviceRule" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public enum SandboxDeviceType
+```
+
+### Fields
+
+- `Any = 0`
+Both character and block devices.
+
+- `Block = 1`
+Block devices (BPF_DEVCG_DEV_BLOCK).
+
+- `Character = 2`
+Character devices (BPF_DEVCG_DEV_CHAR).
+
+## Enum SandboxEgressAction
+
+Verdict for <xref href="Mauve.Sandbox.SandboxEgressPolicy" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public enum SandboxEgressAction
+```
+
+### Fields
+
+- `Allow = 1`
+Allow the matching egress operation.
+
+- `Deny = 0`
+Deny the matching egress operation with <code>EPERM</code>.
+
+## Class SandboxEgressPolicy
+
+A per-sandbox egress policy (BPF_PROG_TYPE_CGROUP_SOCK_ADDR on connect and unconnected UDP sendmsg for
+
+```csharp
+public sealed class SandboxEgressPolicy
+```
+
+### Fields
+
+#### MaximumRules
+
+The maximum number of egress rules supported by each verifier-constrained program.
+
+```csharp
+public const int MaximumRules = 64
+```
+
+### Properties
+
+#### DefaultAction
+
+The action used when no egress rule matches.
+
+```csharp
+public SandboxEgressAction DefaultAction { get; }
+```
+
+#### Rules
+
+The ordered egress rules compiled into the cgroup programs.
+
+```csharp
+public IReadOnlyList<SandboxEgressRule> Rules { get; }
+```
+
+### Methods
+
+#### Create(SandboxEgressAction, IEnumerable<SandboxEgressRule>)
+
+Creates a validated egress policy.
+
+```csharp
+public static SandboxEgressPolicy Create(SandboxEgressAction defaultAction, IEnumerable<SandboxEgressRule> rules)
+```
+
+## Enum SandboxEgressProtocols
+
+Transport protocols an egress rule applies to.
+
+```csharp
+[Flags]
+public enum SandboxEgressProtocols
+```
+
+### Fields
+
+- `Any = 4`
+Any protocol, including ones other than TCP and UDP.
+
+- `Tcp = 1`
+Match TCP connect operations.
+
+- `Udp = 2`
+Match UDP connect or unconnected sendmsg operations.
+
+## Class SandboxEgressRule
+
+An egress rule: destination network, protocols, and an inclusive destination port range.
+
+```csharp
+public sealed record SandboxEgressRule : IEquatable<SandboxEgressRule>
+```
+
+### Constructors
+
+#### SandboxEgressRule(SandboxEgressAction, IPNetwork, SandboxEgressProtocols, ushort, ushort)
+
+An egress rule: destination network, protocols, and an inclusive destination port range.
+
+```csharp
+public SandboxEgressRule(SandboxEgressAction Action, IPNetwork Destination, SandboxEgressProtocols Protocols = SandboxEgressProtocols.Any, ushort FirstPort = 0, ushort LastPort = 65535)
+```
+
+### Properties
+
+#### Action
+
+The verdict when the rule matches.
+
+```csharp
+public SandboxEgressAction Action { get; init; }
+```
+
+#### Destination
+
+The destination IP network to match.
+
+```csharp
+public IPNetwork Destination { get; init; }
+```
+
+#### FirstPort
+
+The first destination port in the inclusive range.
+
+```csharp
+public ushort FirstPort { get; init; }
+```
+
+#### LastPort
+
+The last destination port in the inclusive range.
+
+```csharp
+public ushort LastPort { get; init; }
+```
+
+#### Protocols
+
+The transport protocols matched by the rule.
+
+```csharp
+public SandboxEgressProtocols Protocols { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SandboxEgressRule <Clone>$()
+```
+
+#### Deconstruct(out SandboxEgressAction, out IPNetwork, out SandboxEgressProtocols, out ushort, out ushort)
+
+```csharp
+public void Deconstruct(out SandboxEgressAction Action, out IPNetwork Destination, out SandboxEgressProtocols Protocols, out ushort FirstPort, out ushort LastPort)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SandboxEgressRule?)
+
+```csharp
+public bool Equals(SandboxEgressRule? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxEgressRule?, SandboxEgressRule?)
+
+```csharp
+public static bool operator ==(SandboxEgressRule? left, SandboxEgressRule? right)
+```
+
+#### operator !=(SandboxEgressRule?, SandboxEgressRule?)
+
+```csharp
+public static bool operator !=(SandboxEgressRule? left, SandboxEgressRule? right)
+```
+
+## Struct SandboxErrorCodeDefinition
+
+A catalogued Mauve.Sandbox diagnostic.
+
+```csharp
+public readonly struct SandboxErrorCodeDefinition : IEquatable<SandboxErrorCodeDefinition>
+```
+
+### Constructors
+
+#### SandboxErrorCodeDefinition(string, string, string, string, string)
+
+A catalogued Mauve.Sandbox diagnostic.
+
+```csharp
+public SandboxErrorCodeDefinition(string Code, string Severity, string RequirementId, string Description, string OperatorAction)
+```
+
+### Properties
+
+#### Code
+
+The stable <code>MS-SANDBOX-NNNN</code> code.
+
+```csharp
+public string Code { get; init; }
+```
+
+#### Description
+
+The diagnostic catalogue description.
+
+```csharp
+public string Description { get; init; }
+```
+
+#### OperatorAction
+
+The documented operator remediation action.
+
+```csharp
+public string OperatorAction { get; init; }
+```
+
+#### RequirementId
+
+The owning FEAT-20 requirement.
+
+```csharp
+public string RequirementId { get; init; }
+```
+
+#### Severity
+
+The documented operator severity.
+
+```csharp
+public string Severity { get; init; }
+```
+
+### Methods
+
+#### Deconstruct(out string, out string, out string, out string, out string)
+
+```csharp
+public void Deconstruct(out string Code, out string Severity, out string RequirementId, out string Description, out string OperatorAction)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(SandboxErrorCodeDefinition)
+
+```csharp
+public bool Equals(SandboxErrorCodeDefinition other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxErrorCodeDefinition, SandboxErrorCodeDefinition)
+
+```csharp
+public static bool operator ==(SandboxErrorCodeDefinition left, SandboxErrorCodeDefinition right)
+```
+
+#### operator !=(SandboxErrorCodeDefinition, SandboxErrorCodeDefinition)
+
+```csharp
+public static bool operator !=(SandboxErrorCodeDefinition left, SandboxErrorCodeDefinition right)
+```
+
+## Class SandboxErrorCodes
+
+Stable <code>MS-SANDBOX-NNNN</code> diagnostic codes (FEAT-20).
+
+```csharp
+public static class SandboxErrorCodes
+```
+
+### Fields
+
+#### BpfFailed
+
+A cgroup eBPF device or egress program could not be loaded or attached.
+
+```csharp
+public const string BpfFailed = "MS-SANDBOX-0015"
+```
+
+#### CgroupCleanupFailed
+
+A library-managed cgroup could not be drained or removed after the sandbox ended.
+
+```csharp
+public const string CgroupCleanupFailed = "MS-SANDBOX-0014"
+```
+
+#### CgroupFailed
+
+A library-managed cgroup could not be created, configured, or verified.
+
+```csharp
+public const string CgroupFailed = "MS-SANDBOX-0013"
+```
+
+#### CgroupUsage
+
+Resource usage of a library-managed cgroup was recorded.
+
+```csharp
+public const string CgroupUsage = "MS-SANDBOX-0016"
+```
+
+#### DefaultLauncherUnavailable
+
+No build-embedded default launcher pin is available for the process runtime identifier.
+
+```csharp
+public const string DefaultLauncherUnavailable = "MS-SANDBOX-0018"
+```
+
+#### DescriptorRejected
+
+A descriptor exposed to the sandbox violated descriptor policy.
+
+```csharp
+public const string DescriptorRejected = "MS-SANDBOX-0005"
+```
+
+#### FileOperationFailed
+
+A launcher-executed file operation failed.
+
+```csharp
+public const string FileOperationFailed = "MS-SANDBOX-0017"
+```
+
+#### HookFailed
+
+A sandbox lifecycle hook failed and the launch was aborted.
+
+```csharp
+public const string HookFailed = "MS-SANDBOX-0010"
+```
+
+#### LauncherFailed
+
+The launcher failed while preparing or starting the sandbox.
+
+```csharp
+public const string LauncherFailed = "MS-SANDBOX-0001"
+```
+
+#### LauncherReapFailed
+
+The launcher process could not be reaped through its pidfd.
+
+```csharp
+public const string LauncherReapFailed = "MS-SANDBOX-0011"
+```
+
+#### LauncherVerificationFailed
+
+The launcher binary failed ELF or SHA-256 verification.
+
+```csharp
+public const string LauncherVerificationFailed = "MS-SANDBOX-0003"
+```
+
+#### ProtocolViolation
+
+The control protocol was violated or the launcher exited unexpectedly.
+
+```csharp
+public const string ProtocolViolation = "MS-SANDBOX-0006"
+```
+
+#### SandboxExited
+
+A supervised sandboxed workload exited.
+
+```csharp
+public const string SandboxExited = "MS-SANDBOX-0008"
+```
+
+#### SandboxStarted
+
+A sandboxed workload executed.
+
+```csharp
+public const string SandboxStarted = "MS-SANDBOX-0007"
+```
+
+#### SeccompViolation
+
+A workload was terminated by <code>SIGSYS</code>, indicating a seccomp kill action.
+
+```csharp
+public const string SeccompViolation = "MS-SANDBOX-0012"
+```
+
+#### SpecRejected
+
+The sandbox specification was rejected before privileged changes.
+
+```csharp
+public const string SpecRejected = "MS-SANDBOX-0002"
+```
+
+#### UnsafeDescriptorExposed
+
+A descriptor was exposed with descriptor safety checks disabled.
+
+```csharp
+public const string UnsafeDescriptorExposed = "MS-SANDBOX-0009"
+```
+
+#### Unsupported
+
+The host kernel or privilege level cannot support a requested feature.
+
+```csharp
+public const string Unsupported = "MS-SANDBOX-0004"
+```
+
+### Properties
+
+#### Definitions
+
+The FEAT-20 diagnostic catalogue definitions.
+
+```csharp
+public static IReadOnlyList<SandboxErrorCodeDefinition> Definitions { get; }
+```
+
+## Class SandboxException
+
+A sandbox launch or control failure with its stable diagnostic code.
+
+```csharp
+public sealed class SandboxException : Exception, ISerializable
+```
+
+### Constructors
+
+#### SandboxException(string, SandboxFailureCategory, SandboxStage, int, string, Exception?)
+
+A sandbox launch or control failure with its stable diagnostic code.
+
+```csharp
+public SandboxException(string code, SandboxFailureCategory category, SandboxStage stage, int errorNumber, string detail, Exception? innerException = null)
+```
+
+#### SandboxException()
+
+Creates a generic launcher failure exception.
+
+```csharp
+public SandboxException()
+```
+
+#### SandboxException(string)
+
+Creates a generic launcher failure exception with <code class="paramref">message</code> as detail.
+
+```csharp
+public SandboxException(string message)
+```
+
+#### SandboxException(string, Exception)
+
+Creates a generic launcher failure exception with detail and an inner exception.
+
+```csharp
+public SandboxException(string message, Exception innerException)
+```
+
+### Properties
+
+#### Category
+
+The failure category reported by managed code or the launcher.
+
+```csharp
+public SandboxFailureCategory Category { get; }
+```
+
+#### Code
+
+The stable <code>MS-SANDBOX-NNNN</code> code.
+
+```csharp
+public string Code { get; }
+```
+
+#### Detail
+
+Bounded detail text without secrets.
+
+```csharp
+public string Detail { get; }
+```
+
+#### ErrorNumber
+
+The Linux errno, or zero.
+
+```csharp
+public int ErrorNumber { get; }
+```
+
+#### Stage
+
+The launcher stage that failed, or <xref href="Mauve.Sandbox.SandboxStage.Unknown" data-throw-if-not-resolved="false"></xref> for managed failures.
+
+```csharp
+public SandboxStage Stage { get; }
+```
+
+## Class SandboxExitStatus
+
+A sandboxed process's termination.
+
+```csharp
+public sealed record SandboxExitStatus : IEquatable<SandboxExitStatus>
+```
+
+### Constructors
+
+#### SandboxExitStatus(int?, int?, TimeSpan?, TimeSpan?, long?, SandboxCgroupUsage?)
+
+A sandboxed process's termination.
+
+```csharp
+public SandboxExitStatus(int? ExitCode, int? Signal, TimeSpan? UserTime = null, TimeSpan? SystemTime = null, long? MaximumResidentSetKibibytes = null, SandboxCgroupUsage? CgroupUsage = null)
+```
+
+### Properties
+
+#### CgroupUsage
+
+Usage of the library-managed cgroup, when <xref href="Mauve.Sandbox.SandboxBuilder.WithManagedCgroup(Mauve.Sandbox.SandboxCgroupOptions)" data-throw-if-not-resolved="false"></xref> was used.
+
+```csharp
+public SandboxCgroupUsage? CgroupUsage { get; init; }
+```
+
+#### ExitCode
+
+The exit code, when the process exited normally and its status was observable.
+
+```csharp
+public int? ExitCode { get; init; }
+```
+
+#### MaximumResidentSetKibibytes
+
+Peak resident set size (supervised lifetime only).
+
+```csharp
+public long? MaximumResidentSetKibibytes { get; init; }
+```
+
+#### Signal
+
+The terminating signal, when the process was killed and its status was observable.
+
+```csharp
+public int? Signal { get; init; }
+```
+
+#### SystemTime
+
+CPU time in kernel mode (supervised lifetime only).
+
+```csharp
+public TimeSpan? SystemTime { get; init; }
+```
+
+#### UserTime
+
+CPU time in user mode (supervised lifetime only).
+
+```csharp
+public TimeSpan? UserTime { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SandboxExitStatus <Clone>$()
+```
+
+#### Deconstruct(out int?, out int?, out TimeSpan?, out TimeSpan?, out long?, out SandboxCgroupUsage?)
+
+```csharp
+public void Deconstruct(out int? ExitCode, out int? Signal, out TimeSpan? UserTime, out TimeSpan? SystemTime, out long? MaximumResidentSetKibibytes, out SandboxCgroupUsage? CgroupUsage)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SandboxExitStatus?)
+
+```csharp
+public bool Equals(SandboxExitStatus? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxExitStatus?, SandboxExitStatus?)
+
+```csharp
+public static bool operator ==(SandboxExitStatus? left, SandboxExitStatus? right)
+```
+
+#### operator !=(SandboxExitStatus?, SandboxExitStatus?)
+
+```csharp
+public static bool operator !=(SandboxExitStatus? left, SandboxExitStatus? right)
+```
+
+## Enum SandboxFailureCategory
+
+Failure categories reported by the launcher; values are wire contract.
+
+```csharp
+public enum SandboxFailureCategory
+```
+
+### Fields
+
+- `Bpf = 9`
+A cgroup eBPF load or attach operation failed.
+
+- `Cgroup = 8`
+A managed cgroup operation failed.
+
+- `DescriptorPolicy = 5`
+The launcher rejected a descriptor exposure.
+
+- `FileOperation = 10`
+A launcher-executed file operation failed.
+
+- `Hook = 7`
+A lifecycle hook failed.
+
+- `Launcher = 1`
+A launcher failure without a more specific category.
+
+- `None = 0`
+Not reported by the launcher.
+
+- `Protocol = 6`
+The managed side and launcher violated the control protocol.
+
+- `Spec = 2`
+The launcher rejected the sandbox specification.
+
+- `Unsupported = 4`
+The requested feature is unsupported by the host or privilege level.
+
+- `Verification = 3`
+The managed launcher verification failed.
+
+## Class SandboxFileOperationBatch
+
+Immutable batch of bounded file operations run by the launcher as root inside a new user and mount
+
+```csharp
+public sealed class SandboxFileOperationBatch
+```
+
+### Properties
+
+#### GroupIdMaps
+
+The group ID mappings written for the operation namespace.
+
+```csharp
+public IReadOnlyList<SandboxIdMapping> GroupIdMaps { get; }
+```
+
+#### Privilege
+
+The resolved privilege mode; never <xref href="Mauve.Sandbox.SandboxPrivilege.Auto" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public SandboxPrivilege Privilege { get; }
+```
+
+#### UserIdMaps
+
+The user ID mappings written for the operation namespace.
+
+```csharp
+public IReadOnlyList<SandboxIdMapping> UserIdMaps { get; }
+```
+
+### Methods
+
+#### Create()
+
+Creates a mutable builder for a new batch.
+
+```csharp
+public static SandboxFileOperationBatchBuilder Create()
+```
+
+## Class SandboxFileOperationBatchBuilder
+
+Builder for <xref href="Mauve.Sandbox.SandboxFileOperationBatch" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public sealed class SandboxFileOperationBatchBuilder
+```
+
+### Constructors
+
+#### SandboxFileOperationBatchBuilder()
+
+```csharp
+public SandboxFileOperationBatchBuilder()
+```
+
+### Methods
+
+#### AddDirectory(SafeHandle)
+
+Adds a directory descriptor passed to the launcher and returns its directory index.
+
+```csharp
+public int AddDirectory(SafeHandle directory)
+```
+
+#### Build()
+
+Validates the whole batch and returns an immutable copy.
+
+```csharp
+public SandboxFileOperationBatch Build()
+```
+
+#### ChangeMode(int, string, uint)
+
+Runs <code>fchmodat</code> for a non-symlink path beneath a passed directory.
+
+```csharp
+public SandboxFileOperationBatchBuilder ChangeMode(int directory, string relativePath, uint mode)
+```
+
+#### ChangeOwner(int, string, uint, uint)
+
+Runs <code>fchownat(AT_SYMLINK_NOFOLLOW)</code> for a path beneath a passed directory.
+
+```csharp
+public SandboxFileOperationBatchBuilder ChangeOwner(int directory, string relativePath, uint userId, uint groupId)
+```
+
+#### CloneTree(int, string, int, string, SandboxCloneOptions)
+
+Clones a source tree to a destination path that must not exist.
+
+```csharp
+public SandboxFileOperationBatchBuilder CloneTree(int sourceDirectory, string sourcePath, int destinationDirectory, string destinationPath, SandboxCloneOptions options)
+```
+
+#### MakeNode(int, string, SandboxNodeType, uint, uint, uint)
+
+Creates a FIFO, character device, or block device beneath a passed directory.
+
+```csharp
+public SandboxFileOperationBatchBuilder MakeNode(int directory, string relativePath, SandboxNodeType type, uint mode, uint major, uint minor)
+```
+
+#### RemoveTree(int, string)
+
+Removes a tree if present; a missing path is not an error.
+
+```csharp
+public SandboxFileOperationBatchBuilder RemoveTree(int directory, string relativePath)
+```
+
+#### SetExtendedAttribute(int, string, string, ReadOnlySpan<byte>)
+
+Sets one extended attribute on a non-symlink path beneath a passed directory.
+
+```csharp
+public SandboxFileOperationBatchBuilder SetExtendedAttribute(int directory, string relativePath, string name, ReadOnlySpan<byte> value)
+```
+
+#### WithGroupMap(uint, uint, uint)
+
+Adds a group ID range mapping from the operation namespace to the parent namespace.
+
+```csharp
+public SandboxFileOperationBatchBuilder WithGroupMap(uint inside, uint outside, uint count = 1)
+```
+
+#### WithGroupMap(SandboxIdMapping)
+
+Adds a group ID range mapping from the operation namespace to the parent namespace.
+
+```csharp
+public SandboxFileOperationBatchBuilder WithGroupMap(SandboxIdMapping mapping)
+```
+
+#### WithPrivilege(SandboxPrivilege)
+
+Sets the privilege mode required for the batch.
+
+```csharp
+public SandboxFileOperationBatchBuilder WithPrivilege(SandboxPrivilege privilege)
+```
+
+#### WithUserMap(uint, uint, uint)
+
+Adds a user ID range mapping from the operation namespace to the parent namespace.
+
+```csharp
+public SandboxFileOperationBatchBuilder WithUserMap(uint inside, uint outside, uint count = 1)
+```
+
+#### WithUserMap(SandboxIdMapping)
+
+Adds a user ID range mapping from the operation namespace to the parent namespace.
+
+```csharp
+public SandboxFileOperationBatchBuilder WithUserMap(SandboxIdMapping mapping)
+```
+
+## Class SandboxFileOperationResult
+
+A completed launcher-executed file-operation batch result.
+
+```csharp
+public sealed record SandboxFileOperationResult : IEquatable<SandboxFileOperationResult>
+```
+
+### Constructors
+
+#### SandboxFileOperationResult(int)
+
+A completed launcher-executed file-operation batch result.
+
+```csharp
+public SandboxFileOperationResult(int CompletedOperations)
+```
+
+### Properties
+
+#### CompletedOperations
+
+The number of operations completed before the launcher reported success.
+
+```csharp
+public int CompletedOperations { get; init; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SandboxFileOperationResult <Clone>$()
+```
+
+#### Deconstruct(out int)
+
+```csharp
+public void Deconstruct(out int CompletedOperations)
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SandboxFileOperationResult?)
+
+```csharp
+public bool Equals(SandboxFileOperationResult? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxFileOperationResult?, SandboxFileOperationResult?)
+
+```csharp
+public static bool operator ==(SandboxFileOperationResult? left, SandboxFileOperationResult? right)
+```
+
+#### operator !=(SandboxFileOperationResult?, SandboxFileOperationResult?)
+
+```csharp
+public static bool operator !=(SandboxFileOperationResult? left, SandboxFileOperationResult? right)
+```
+
+## Struct SandboxFileSystemParameter
+
+One ordered <code>fsconfig(2)</code> parameter for a new-mount-API filesystem mount.
+
+```csharp
+public readonly struct SandboxFileSystemParameter : IEquatable<SandboxFileSystemParameter>
+```
+
+### Properties
+
+#### DirectoryHandle
+
+The caller-owned directory descriptor for <xref href="Mauve.Sandbox.SandboxFileSystemParameter.Directory(System.String%2cSystem.Runtime.InteropServices.SafeHandle)" data-throw-if-not-resolved="false"></xref>, otherwise null.
+
+```csharp
+public SafeHandle? DirectoryHandle { get; }
+```
+
+#### IsFlag
+
+True when this parameter uses <code>FSCONFIG_SET_FLAG</code>.
+
+```csharp
+public bool IsFlag { get; }
+```
+
+#### Key
+
+The filesystem parameter key.
+
+```csharp
+public string Key { get; }
+```
+
+#### Value
+
+The string value for <xref href="Mauve.Sandbox.SandboxFileSystemParameter.String(System.String%2cSystem.String)" data-throw-if-not-resolved="false"></xref>, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <xref href="Mauve.Sandbox.SandboxFileSystemParameter.Flag(System.String)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public string? Value { get; }
+```
+
+### Methods
+
+#### Directory(string, SafeHandle)
+
+Creates an <code>FSCONFIG_SET_FD</code> directory parameter. The caller retains ownership
+
+```csharp
+public static SandboxFileSystemParameter Directory(string key, SafeHandle directory)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(SandboxFileSystemParameter)
+
+```csharp
+public bool Equals(SandboxFileSystemParameter other)
+```
+
+#### Flag(string)
+
+Creates a <code>FSCONFIG_SET_FLAG</code> parameter.
+
+```csharp
+public static SandboxFileSystemParameter Flag(string key)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### String(string, string)
+
+Creates a <code>FSCONFIG_SET_STRING</code> parameter.
+
+```csharp
+public static SandboxFileSystemParameter String(string key, string value)
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxFileSystemParameter, SandboxFileSystemParameter)
+
+```csharp
+public static bool operator ==(SandboxFileSystemParameter left, SandboxFileSystemParameter right)
+```
+
+#### operator !=(SandboxFileSystemParameter, SandboxFileSystemParameter)
+
+```csharp
+public static bool operator !=(SandboxFileSystemParameter left, SandboxFileSystemParameter right)
+```
+
+## Class SandboxHandles
+
+Opens the kernel object handles a <xref href="Mauve.Sandbox.SandboxBuilder" data-throw-if-not-resolved="false"></xref> spec references: cgroup2
+
+```csharp
+public static class SandboxHandles
+```
+
+### Methods
+
+#### OpenDirectory(string)
+
+Opens a directory (for example a cgroup2 directory) for <xref href="Mauve.Sandbox.SandboxBuilder.WithCgroup(System.Runtime.InteropServices.SafeHandle)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static SafeFileHandle OpenDirectory(string path)
+```
+
+#### OpenNamespace(string)
+
+Opens a namespace file (for example a bind-mounted network namespace) for <xref href="Mauve.Sandbox.SandboxNetwork.Join(System.Runtime.InteropServices.SafeHandle)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static SafeFileHandle OpenNamespace(string path)
+```
+
+#### OpenProcess(int)
+
+Opens a pidfd for <code class="paramref">processId</code>, for <xref href="Mauve.Sandbox.SandboxBuilder.JoinExisting(System.Runtime.InteropServices.SafeHandle%2cSystem.Runtime.InteropServices.SafeHandle%2cSystem.String%2cSystem.Collections.Generic.IEnumerable%7bSystem.String%7d)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public static SafeFileHandle OpenProcess(int processId)
+```
+
+## Class SandboxHooks
+
+Lifecycle hooks. Barrier hooks run while the launcher waits; throwing aborts the launch.
+
+```csharp
+public sealed class SandboxHooks
+```
+
+### Constructors
+
+#### SandboxHooks()
+
+```csharp
+public SandboxHooks()
+```
+
+### Properties
+
+#### AfterExec
+
+Runs once the workload has executed.
+
+```csharp
+public Action<SandboxProcess>? AfterExec { get; init; }
+```
+
+#### AfterExit
+
+Runs once the workload's termination has been observed by <xref href="Mauve.Sandbox.SandboxProcess.WaitForExitAsync(System.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public Action<SandboxExitStatus>? AfterExit { get; init; }
+```
+
+#### AfterNamespaces
+
+Runs after namespace creation, before the root is prepared (create mode only).
+
+```csharp
+public Func<SandboxBarrierContext, CancellationToken, ValueTask>? AfterNamespaces { get; init; }
+```
+
+#### BeforeExec
+
+Runs when the workload is confined and about to exec (before seccomp is loaded).
+
+```csharp
+public Func<SandboxBarrierContext, CancellationToken, ValueTask>? BeforeExec { get; init; }
+```
+
+#### OnFailure
+
+Runs when the launch fails, before the exception propagates.
+
+```csharp
+public Action<SandboxException>? OnFailure { get; init; }
+```
+
+## Struct SandboxIdMapping
+
+An inclusive uid or gid range mapping from inside the sandbox to the outer namespace.
+
+```csharp
+public readonly struct SandboxIdMapping : IEquatable<SandboxIdMapping>
+```
+
+### Constructors
+
+#### SandboxIdMapping(uint, uint, uint)
+
+An inclusive uid or gid range mapping from inside the sandbox to the outer namespace.
+
+```csharp
+public SandboxIdMapping(uint Inside, uint Outside, uint Count)
+```
+
+### Properties
+
+#### Count
+
+The number of IDs in the range.
+
+```csharp
+public uint Count { get; init; }
+```
+
+#### Inside
+
+The first ID inside the sandbox namespace.
+
+```csharp
+public uint Inside { get; init; }
+```
+
+#### Outside
+
+The first ID in the parent namespace.
+
+```csharp
+public uint Outside { get; init; }
+```
+
+### Methods
+
+#### Deconstruct(out uint, out uint, out uint)
+
+```csharp
+public void Deconstruct(out uint Inside, out uint Outside, out uint Count)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(SandboxIdMapping)
+
+```csharp
+public bool Equals(SandboxIdMapping other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxIdMapping, SandboxIdMapping)
+
+```csharp
+public static bool operator ==(SandboxIdMapping left, SandboxIdMapping right)
+```
+
+#### operator !=(SandboxIdMapping, SandboxIdMapping)
+
+```csharp
+public static bool operator !=(SandboxIdMapping left, SandboxIdMapping right)
+```
+
+## Class SandboxLauncher
+
+Launches sandboxes with a pinned <code>mauve-sandbox-launcher</code>. The binary is re-verified (native ELF
+
+```csharp
+public sealed class SandboxLauncher
+```
+
+### Constructors
+
+#### SandboxLauncher(string, ReadOnlySpan<byte>, ILogger?)
+
+```csharp
+public SandboxLauncher(string launcherPath, ReadOnlySpan<byte> sha256, ILogger? logger = null)
+```
+
+#### SandboxLauncher(ILogger?)
+
+Creates a launcher pinned to the build-embedded default for the process runtime identifier
+
+```csharp
+public SandboxLauncher(ILogger? logger = null)
+```
+
+#### SandboxLauncher(string, string, ILogger?)
+
+Creates a launcher from a hexadecimal SHA-256 digest.
+
+```csharp
+public SandboxLauncher(string launcherPath, string sha256Hex, ILogger? logger = null)
+```
+
+### Properties
+
+#### DefaultLauncherPath
+
+The default launcher for the process runtime identifier,
+
+```csharp
+public static string? DefaultLauncherPath { get; }
+```
+
+#### DefaultLauncherSha256
+
+The lowercase hexadecimal SHA-256 digest of <xref href="Mauve.Sandbox.SandboxLauncher.DefaultLauncherPath" data-throw-if-not-resolved="false"></xref> computed when
+
+```csharp
+public static string? DefaultLauncherSha256 { get; }
+```
+
+#### LauncherPath
+
+The absolute path of the pinned launcher binary.
+
+```csharp
+public string LauncherPath { get; }
+```
+
+### Methods
+
+#### CreateSuspendedAsync(SandboxSpec, CancellationToken)
+
+Creates and fully confines the sandbox (except seccomp), then stops before exec. Call
+
+```csharp
+public Task<SandboxProcess> CreateSuspendedAsync(SandboxSpec spec, CancellationToken cancellationToken = default)
+```
+
+#### ExportSeccompAsync(SeccompPolicy, SeccompExportFormat, CancellationToken)
+
+Compiles a seccomp policy on its own, for audits and snapshots of policies whose full spec needs
+
+```csharp
+public Task<byte[]> ExportSeccompAsync(SeccompPolicy policy, SeccompExportFormat format, CancellationToken cancellationToken = default)
+```
+
+#### ExportSeccompAsync(SandboxSpec, SeccompExportFormat, CancellationToken)
+
+Compiles the spec's seccomp policy with the launcher's libseccomp for the native architecture and
+
+```csharp
+public Task<byte[]> ExportSeccompAsync(SandboxSpec spec, SeccompExportFormat format, CancellationToken cancellationToken = default)
+```
+
+#### RunFileOperationsAsync(SandboxFileOperationBatch, CancellationToken)
+
+Runs a validated batch of file operations inside a new user and mount namespace without executing
+
+```csharp
+public Task<SandboxFileOperationResult> RunFileOperationsAsync(SandboxFileOperationBatch batch, CancellationToken cancellationToken = default)
+```
+
+#### StartAsync(SandboxSpec, CancellationToken)
+
+Creates the sandbox and execs the workload; returns once exec succeeded.
+
+```csharp
+public Task<SandboxProcess> StartAsync(SandboxSpec spec, CancellationToken cancellationToken = default)
+```
+
+## Enum SandboxLifetime
+
+Who owns the sandboxed process after exec.
+
+```csharp
+public enum SandboxLifetime
+```
+
+### Fields
+
+- `Detached = 0`
+The launcher exits once the workload executed; the caller supervises through the pidfd.
+
+- `Supervised = 1`
+The launcher stays as the workload's parent, reaps it, and reports its exit status and resource
+
+## Class SandboxMount
+
+One ordered mount applied inside the sandbox root before pivot.
+
+```csharp
+public sealed class SandboxMount
+```
+
+### Properties
+
+#### Target
+
+Absolute path inside the sandbox.
+
+```csharp
+public string Target { get; }
+```
+
+### Methods
+
+#### Bind(string, string, SandboxMountOptions)
+
+Bind-mounts an absolute path from the caller's mount namespace.
+
+```csharp
+public static SandboxMount Bind(string source, string target, SandboxMountOptions options = SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+```
+
+#### BindDirectoryHandle(SafeHandle, string, SandboxMountOptions)
+
+Mounts a caller-owned open directory without resolving its original pathname.
+
+```csharp
+public static SandboxMount BindDirectoryHandle(SafeHandle directory, string target, SandboxMountOptions options = SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+```
+
+#### BindFileHandle(SafeHandle, string, SandboxMountOptions)
+
+Mounts a caller-owned open regular file without resolving its original pathname.
+
+```csharp
+public static SandboxMount BindFileHandle(SafeHandle file, string target, SandboxMountOptions options = SandboxMountOptions.ReadOnly | SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+```
+
+#### Devices(string, ulong, uint)
+
+A private tmpfs populated with null, zero, full, random, and urandom bind mounts plus the
+
+```csharp
+public static SandboxMount Devices(string target = "/dev", ulong sizeBytes = 67108864, uint mode = 493)
+```
+
+#### FileSystem(string, string, IReadOnlyList<SandboxFileSystemParameter>, string, SandboxMountOptions)
+
+Mounts a filesystem through Linux's new mount API (<code>fsopen</code>, <code>fsconfig</code>,
+
+```csharp
+public static SandboxMount FileSystem(string fileSystemType, string source, IReadOnlyList<SandboxFileSystemParameter> parameters, string target, SandboxMountOptions options = SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+```
+
+#### Proc(string)
+
+A procfs instance for the sandbox pid namespace.
+
+```csharp
+public static SandboxMount Proc(string target = "/proc")
+```
+
+#### Symlink(string, string)
+
+A symbolic link at <code class="paramref">target</code> pointing to <code class="paramref">linkTarget</code>.
+
+```csharp
+public static SandboxMount Symlink(string linkTarget, string target)
+```
+
+#### Tmpfs(string, ulong, uint, SandboxMountOptions)
+
+A tmpfs of <code class="paramref">sizeBytes</code> bytes.
+
+```csharp
+public static SandboxMount Tmpfs(string target, ulong sizeBytes, uint mode = 493, SandboxMountOptions options = SandboxMountOptions.NoSetUid | SandboxMountOptions.NoDevices)
+```
+
+## Enum SandboxMountOptions
+
+Mount flags.
+
+```csharp
+[Flags]
+public enum SandboxMountOptions
+```
+
+### Fields
+
+- `NoDevices = 4`
+Disallow device-node access from the mount (<code>MS_NODEV</code>).
+
+- `NoExecute = 8`
+Disallow execution from the mount (<code>MS_NOEXEC</code>).
+
+- `NoSetUid = 2`
+Ignore set-user-ID and set-group-ID bits (<code>MS_NOSUID</code>).
+
+- `None = 0`
+No mount flags are requested.
+
+- `ReadOnly = 1`
+Mount read-only (<code>MS_RDONLY</code>).
+
+- `Recursive = 16`
+Apply the operation recursively where Linux supports it.
+
+## Enum SandboxNamespaces
+
+Namespaces created for the sandbox. User, mount, and pid are mandatory for ordinary workloads.
+
+```csharp
+[Flags]
+public enum SandboxNamespaces
+```
+
+### Fields
+
+- `All = 255`
+Every namespace the launcher supports.
+
+- `Cgroup = 64`
+Create or join a cgroup namespace.
+
+- `Ipc = 16`
+Create or join an IPC namespace.
+
+- `Mount = 2`
+Create or join a mount namespace.
+
+- `Network = 8`
+Create or join a network namespace.
+
+- `None = 0`
+No namespace bits are set.
+
+- `Pid = 4`
+Create or join a PID namespace.
+
+- `Required = 7`
+The mandatory create-mode set.
+
+- `Time = 128`
+Create or join a time namespace.
+
+- `User = 1`
+Create or join a user namespace.
+
+- `Uts = 32`
+Create or join a UTS namespace.
+
+## Class SandboxNetwork
+
+Network configuration for a sandbox.
+
+```csharp
+public sealed class SandboxNetwork
+```
+
+### Methods
+
+#### Host()
+
+Shares the caller's network namespace. This grants the workload the host network.
+
+```csharp
+public static SandboxNetwork Host()
+```
+
+#### Isolated(bool)
+
+A new, empty network namespace, optionally with the loopback interface brought up.
+
+```csharp
+public static SandboxNetwork Isolated(bool loopbackUp = true)
+```
+
+#### Join(SafeHandle)
+
+Joins an existing network namespace. The handle must be an nsfs network-namespace descriptor
+
+```csharp
+public static SandboxNetwork Join(SafeHandle namespaceHandle)
+```
+
+## Enum SandboxNodeType
+
+Node kinds supported by <xref href="Mauve.Sandbox.SandboxFileOperationBatchBuilder.MakeNode(System.Int32%2cSystem.String%2cMauve.Sandbox.SandboxNodeType%2cSystem.UInt32%2cSystem.UInt32%2cSystem.UInt32)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public enum SandboxNodeType
+```
+
+### Fields
+
+- `BlockDevice = 3`
+A block device created with <code>mknodat</code>.
+
+- `CharacterDevice = 2`
+A character device created with <code>mknodat</code>.
+
+- `Fifo = 1`
+A FIFO created with <code>mknodat</code>.
+
+- `None = 0`
+Not a valid node type; rejected by the builder.
+
+## Enum SandboxOpenOptions
+
+Open options for a descriptor the launcher opens inside the sandbox root.
+
+```csharp
+[Flags]
+public enum SandboxOpenOptions
+```
+
+### Fields
+
+- `Append = 4`
+Append writes to the end of the file (<code>O_APPEND</code>).
+
+- `Create = 1`
+Create the file when it does not exist (<code>O_CREAT</code>).
+
+- `Exclusive = 8`
+Fail when the file already exists (<code>O_EXCL</code> with create).
+
+- `NoFollow = 16`
+Reject a final symbolic link (<code>O_NOFOLLOW</code>).
+
+- `None = 0`
+Open the sandbox path without extra creation flags.
+
+- `Truncate = 2`
+Truncate an existing file on open (<code>O_TRUNC</code>).
+
+## Class SandboxOutputCapture
+
+Concurrent, bounded capture of sandbox output streams.
+
+```csharp
+public static class SandboxOutputCapture
+```
+
+### Methods
+
+#### CaptureAsync(Stream, Stream, int, CancellationToken)
+
+Drains two caller-owned streams concurrently, retaining at most <code class="paramref">maximumBytes</code>
+
+```csharp
+public static Task<SandboxCapturedOutput> CaptureAsync(Stream standardOutput, Stream standardError, int maximumBytes, CancellationToken cancellationToken = default)
+```
+
+#### CapturePipesAsync(SafeFileHandle, SafeFileHandle, int, CancellationToken)
+
+Drains two Linux pipe read handles, retaining at most <code class="paramref">maximumBytes</code>
+
+```csharp
+public static Task<SandboxCapturedOutput> CapturePipesAsync(SafeFileHandle standardOutput, SafeFileHandle standardError, int maximumBytes, CancellationToken cancellationToken = default)
+```
+
+#### StreamPipesAsync(IReadOnlyDictionary<int, SafeFileHandle>, ISandboxOutputSink, CancellationToken)
+
+Streams selected Linux pipe read handles to a sink with bounded buffering.
+
+```csharp
+public static Task StreamPipesAsync(IReadOnlyDictionary<int, SafeFileHandle> pipes, ISandboxOutputSink sink, CancellationToken cancellationToken = default)
+```
+
+## Enum SandboxPipeDirection
+
+Direction of a pipe between the caller and the sandbox.
+
+```csharp
+public enum SandboxPipeDirection
+```
+
+### Fields
+
+- `FromSandbox = 0`
+The sandbox writes; the caller receives the read end (stdout/stderr style).
+
+- `ToSandbox = 1`
+The sandbox reads; the caller receives the write end (stdin style).
+
+## Enum SandboxPrivilege
+
+How the launcher obtains namespace privileges.
+
+```csharp
+public enum SandboxPrivilege
+```
+
+### Fields
+
+- `Auto = 0`
+Root when the launcher runs with effective uid 0, otherwise rootless.
+
+- `Root = 1`
+Require effective uid 0; multi-range id maps and host-owned netns joins are allowed.
+
+- `Rootless = 2`
+Require a non-root caller; exactly one self-mapped uid and gid.
+
+## Class SandboxProcess
+
+A sandboxed workload started by <xref href="Mauve.Sandbox.SandboxLauncher" data-throw-if-not-resolved="false"></xref>. Disposing a sandbox that has not been
+
+```csharp
+public sealed class SandboxProcess : IAsyncDisposable
+```
+
+### Properties
+
+#### Cgroup
+
+The library-managed cgroup, when the spec uses <xref href="Mauve.Sandbox.SandboxBuilder.WithManagedCgroup(Mauve.Sandbox.SandboxCgroupOptions)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public SandboxCgroup? Cgroup { get; }
+```
+
+#### IsSuspended
+
+True between <xref href="Mauve.Sandbox.SandboxLauncher.CreateSuspendedAsync(Mauve.Sandbox.SandboxSpec%2cSystem.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref> and <xref href="Mauve.Sandbox.SandboxProcess.ResumeAsync(System.Threading.CancellationToken)" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public bool IsSuspended { get; }
+```
+
+#### ProcessHandle
+
+A pidfd for the workload; stays valid (and never aliases a recycled PID) until disposal.
+
+```csharp
+public SafeFileHandle ProcessHandle { get; }
+```
+
+#### ProcessId
+
+The workload's PID in the caller's pid namespace.
+
+```csharp
+public int ProcessId { get; }
+```
+
+#### SeccompNotificationHandle
+
+The seccomp user-notification listener, when the policy uses <xref href="Mauve.Sandbox.SeccompAction.Notify" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public SafeFileHandle? SeccompNotificationHandle { get; }
+```
+
+#### Spec
+
+The spec this sandbox was launched from.
+
+```csharp
+public SandboxSpec Spec { get; }
+```
+
+#### StageTimings
+
+Launcher stages reached, with CLOCK_MONOTONIC timestamps.
+
+```csharp
+public IReadOnlyList<SandboxStageTiming> StageTimings { get; }
+```
+
+### Methods
+
+#### DisposeAsync()
+
+Releases sandbox handles and, when supervised or suspended, aborts or kills the workload.
+
+```csharp
+public ValueTask DisposeAsync()
+```
+
+#### ResumeAsync(CancellationToken)
+
+Lets a suspended sandbox exec its workload.
+
+```csharp
+public Task ResumeAsync(CancellationToken cancellationToken = default)
+```
+
+#### Signal(int)
+
+Sends <code class="paramref">signal</code> to the workload through its pidfd.
+
+```csharp
+public void Signal(int signal)
+```
+
+#### TakePipe(int)
+
+Transfers ownership of the caller end of a <xref href="Mauve.Sandbox.SandboxDescriptor.Pipe(Mauve.Sandbox.SandboxPipeDirection)" data-throw-if-not-resolved="false"></xref> configured at
+
+```csharp
+public SafeFileHandle TakePipe(int target)
+```
+
+#### WaitForExitAsync(CancellationToken)
+
+Waits for the workload to terminate. Supervised sandboxes report exit status and resource usage;
+
+```csharp
+public Task<SandboxExitStatus> WaitForExitAsync(CancellationToken cancellationToken = default)
+```
+
+## Enum SandboxResource
+
+Resource limits (RLIMIT_* numbering shared by x86_64 and arm64).
+
+```csharp
+public enum SandboxResource
+```
+
+### Fields
+
+- `AddressSpace = 9`
+Maximum virtual address space in bytes (<code>RLIMIT_AS</code>).
+
+- `Core = 4`
+Maximum core-file size in bytes (<code>RLIMIT_CORE</code>).
+
+- `CpuTime = 0`
+CPU time in seconds (<code>RLIMIT_CPU</code>).
+
+- `Data = 2`
+Maximum data-segment size in bytes (<code>RLIMIT_DATA</code>).
+
+- `FileSize = 1`
+Maximum file size in bytes (<code>RLIMIT_FSIZE</code>).
+
+- `LockedMemory = 8`
+Maximum locked memory in bytes (<code>RLIMIT_MEMLOCK</code>).
+
+- `Locks = 10`
+Maximum number of file locks (<code>RLIMIT_LOCKS</code>).
+
+- `MessageQueue = 12`
+Maximum POSIX message-queue bytes (<code>RLIMIT_MSGQUEUE</code>).
+
+- `Nice = 13`
+Maximum nice priority raise (<code>RLIMIT_NICE</code>).
+
+- `OpenFiles = 7`
+Maximum number of open file descriptors (<code>RLIMIT_NOFILE</code>).
+
+- `PendingSignals = 11`
+Maximum queued signals for the real user ID (<code>RLIMIT_SIGPENDING</code>).
+
+- `Processes = 6`
+Maximum number of processes for the real user ID (<code>RLIMIT_NPROC</code>).
+
+- `RealtimePriority = 14`
+Maximum realtime scheduling priority (<code>RLIMIT_RTPRIO</code>).
+
+- `RealtimeTime = 15`
+Maximum CPU time under realtime scheduling in microseconds (<code>RLIMIT_RTTIME</code>).
+
+- `ResidentSet = 5`
+Maximum resident set size in bytes where enforced (<code>RLIMIT_RSS</code>).
+
+- `Stack = 3`
+Maximum stack size in bytes (<code>RLIMIT_STACK</code>).
+
+## Struct SandboxResourceLimit
+
+A soft/hard resource limit.
+
+```csharp
+public readonly struct SandboxResourceLimit : IEquatable<SandboxResourceLimit>
+```
+
+### Constructors
+
+#### SandboxResourceLimit(SandboxResource, ulong, ulong)
+
+A soft/hard resource limit.
+
+```csharp
+public SandboxResourceLimit(SandboxResource Resource, ulong Soft, ulong Hard)
+```
+
+### Fields
+
+#### Infinity
+
+RLIM_INFINITY.
+
+```csharp
+public const ulong Infinity = 18446744073709551615
+```
+
+### Properties
+
+#### Hard
+
+The hard limit value.
+
+```csharp
+public ulong Hard { get; init; }
+```
+
+#### Resource
+
+The Linux resource controlled by the limit.
+
+```csharp
+public SandboxResource Resource { get; init; }
+```
+
+#### Soft
+
+The soft limit value.
+
+```csharp
+public ulong Soft { get; init; }
+```
+
+### Methods
+
+#### Deconstruct(out SandboxResource, out ulong, out ulong)
+
+```csharp
+public void Deconstruct(out SandboxResource Resource, out ulong Soft, out ulong Hard)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(SandboxResourceLimit)
+
+```csharp
+public bool Equals(SandboxResourceLimit other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxResourceLimit, SandboxResourceLimit)
+
+```csharp
+public static bool operator ==(SandboxResourceLimit left, SandboxResourceLimit right)
+```
+
+#### operator !=(SandboxResourceLimit, SandboxResourceLimit)
+
+```csharp
+public static bool operator !=(SandboxResourceLimit left, SandboxResourceLimit right)
+```
+
+## Enum SandboxRootAdoption
+
+Whether the launcher first moves the current root onto a bind mount before pivoting.
+
+```csharp
+public enum SandboxRootAdoption
+```
+
+### Fields
+
+- `Always = 1`
+Always adopt the current root at the configured path.
+
+- `Auto = 2`
+Adopt only when the current root mount has no parent.
+
+- `Never = 0`
+Never adopt; pivot_root fails on a parentless (initramfs) root.
+
+## Class SandboxSpec
+
+An immutable, validated sandbox specification produced by <xref href="Mauve.Sandbox.SandboxBuilder" data-throw-if-not-resolved="false"></xref>. A spec can be
+
+```csharp
+public sealed class SandboxSpec
+```
+
+### Properties
+
+#### AllowRootIdentity
+
+True when running as UID or GID 0 inside the sandbox was explicitly allowed.
+
+```csharp
+public bool AllowRootIdentity { get; }
+```
+
+#### AmbientCapabilities
+
+True when retained capabilities are raised into the ambient set.
+
+```csharp
+public bool AmbientCapabilities { get; }
+```
+
+#### Arguments
+
+The complete workload argument vector.
+
+```csharp
+public IReadOnlyList<string> Arguments { get; }
+```
+
+#### Capabilities
+
+The Linux capabilities retained for the workload.
+
+```csharp
+public IReadOnlyList<SandboxCapability> Capabilities { get; }
+```
+
+#### Descriptors
+
+The configured descriptor table, keyed by target descriptor number.
+
+```csharp
+public IReadOnlyDictionary<int, SandboxDescriptor> Descriptors { get; }
+```
+
+#### Environment
+
+The complete workload environment as <code>NAME=value</code> entries; nothing is inherited.
+
+```csharp
+public IReadOnlyList<string> Environment { get; }
+```
+
+#### Executable
+
+The executable path or bare name used for workload exec.
+
+```csharp
+public string Executable { get; }
+```
+
+#### GroupId
+
+The workload group ID inside the sandbox.
+
+```csharp
+public uint GroupId { get; }
+```
+
+#### GroupIdMaps
+
+The group ID mappings written for the sandbox user namespace.
+
+```csharp
+public IReadOnlyList<SandboxIdMapping> GroupIdMaps { get; }
+```
+
+#### Hooks
+
+The lifecycle hooks attached to this spec.
+
+```csharp
+public SandboxHooks Hooks { get; }
+```
+
+#### Hostname
+
+The hostname set inside the UTS namespace, if configured.
+
+```csharp
+public string? Hostname { get; }
+```
+
+#### IsJoin
+
+True when the spec runs a command inside an existing sandbox.
+
+```csharp
+public bool IsJoin { get; }
+```
+
+#### Landlock
+
+The Landlock ruleset applied before exec, if any.
+
+```csharp
+public LandlockPolicy? Landlock { get; }
+```
+
+#### Lifetime
+
+The workload lifetime and supervision mode.
+
+```csharp
+public SandboxLifetime Lifetime { get; }
+```
+
+#### ManagedCgroup
+
+The per-launch managed cgroup configuration, if any.
+
+```csharp
+public SandboxCgroupOptions? ManagedCgroup { get; }
+```
+
+#### Mounts
+
+The ordered mounts applied inside the sandbox root.
+
+```csharp
+public IReadOnlyList<SandboxMount> Mounts { get; }
+```
+
+#### Namespaces
+
+Namespaces created (or, in join mode, the optional namespaces joined).
+
+```csharp
+public SandboxNamespaces Namespaces { get; }
+```
+
+#### Network
+
+The sandbox network mode.
+
+```csharp
+public SandboxNetwork Network { get; }
+```
+
+#### Privilege
+
+The resolved privilege mode; never <xref href="Mauve.Sandbox.SandboxPrivilege.Auto" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public SandboxPrivilege Privilege { get; }
+```
+
+#### ReadOnlyRoot
+
+True when the sandbox root is remounted read-only.
+
+```csharp
+public bool ReadOnlyRoot { get; }
+```
+
+#### ResourceLimits
+
+The resource limits applied before exec.
+
+```csharp
+public IReadOnlyList<SandboxResourceLimit> ResourceLimits { get; }
+```
+
+#### RootAdoption
+
+The root adoption mode for parentless roots, if configured.
+
+```csharp
+public SandboxRootAdoption? RootAdoption { get; }
+```
+
+#### RootAdoptionPath
+
+The root adoption mount target path, if configured.
+
+```csharp
+public string? RootAdoptionPath { get; }
+```
+
+#### RootFileSystem
+
+The root filesystem directory used for create mode.
+
+```csharp
+public string? RootFileSystem { get; }
+```
+
+#### RootFileSystemMount
+
+The filesystem mount used as sandbox root, when configured instead of <xref href="Mauve.Sandbox.SandboxSpec.RootFileSystem" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public SandboxMount? RootFileSystemMount { get; }
+```
+
+#### RootFileSystemOptions
+
+The root bind-mount restrictions applied before pivot.
+
+```csharp
+public SandboxMountOptions RootFileSystemOptions { get; }
+```
+
+#### SearchPath
+
+True when the launcher resolves a bare executable through <code>PATH</code>.
+
+```csharp
+public bool SearchPath { get; }
+```
+
+#### Seccomp
+
+The seccomp policy compiled by the launcher.
+
+```csharp
+public SeccompPolicy Seccomp { get; }
+```
+
+#### TrustedNamespaceHost
+
+Whether the workload is an explicitly trusted namespace host.
+
+```csharp
+public bool TrustedNamespaceHost { get; }
+```
+
+#### UserId
+
+The workload user ID inside the sandbox.
+
+```csharp
+public uint UserId { get; }
+```
+
+#### UserIdMaps
+
+The user ID mappings written for the sandbox user namespace.
+
+```csharp
+public IReadOnlyList<SandboxIdMapping> UserIdMaps { get; }
+```
+
+#### WorkingDirectory
+
+The workload working directory inside the sandbox.
+
+```csharp
+public string WorkingDirectory { get; }
+```
+
+## Enum SandboxStage
+
+Launcher stages, reported through <xref href="Mauve.Sandbox.SandboxStageTiming" data-throw-if-not-resolved="false"></xref> and failures.
+
+```csharp
+public enum SandboxStage
+```
+
+### Fields
+
+- `Barrier = 8`
+The launcher is stopped at a caller-controlled barrier.
+
+- `Cgroup = 9`
+The launcher is entering the configured cgroup.
+
+- `Confined = 21`
+The workload is confined and ready to exec.
+
+- `DescriptorArrangement = 16`
+The launcher is arranging the descriptor table for exec.
+
+- `Descriptors = 3`
+The launcher is validating and preparing descriptors.
+
+- `Exec = 18`
+The launcher is executing the workload image.
+
+- `FileOperations = 23`
+The launcher is executing a file-operation batch.
+
+- `Groups = 5`
+The launcher is dropping supplementary groups.
+
+- `HostSetup = 12`
+The launcher is applying host-facing setup such as hostname.
+
+- `IdMap = 7`
+The launcher is writing user and group ID maps.
+
+- `Identity = 15`
+The launcher is changing user, group, and capabilities.
+
+- `Join = 19`
+The launcher is joining an existing sandbox.
+
+- `Landlock = 22`
+The launcher is applying Landlock restrictions.
+
+- `Mounts = 11`
+The launcher is applying the mount table.
+
+- `Namespaces = 6`
+The launcher is creating or joining namespaces.
+
+- `Network = 4`
+The launcher is preparing network namespace state.
+
+- `Protocol = 1`
+The launcher is reading or writing the control protocol.
+
+- `ResourceLimits = 14`
+The launcher is applying resource limits.
+
+- `RootFileSystem = 10`
+The launcher is preparing the root filesystem.
+
+- `Seccomp = 17`
+The launcher is compiling, loading, or exporting seccomp.
+
+- `Spec = 2`
+The launcher is validating the full sandbox specification.
+
+- `Supervise = 20`
+The launcher is supervising the workload after exec.
+
+- `Unknown = 0`
+No launcher stage was reported.
+
+- `WorkingDirectory = 13`
+The launcher is changing the workload working directory.
+
+## Struct SandboxStageTiming
+
+A stage the launcher reached, with its CLOCK_MONOTONIC timestamp.
+
+```csharp
+public readonly struct SandboxStageTiming : IEquatable<SandboxStageTiming>
+```
+
+### Constructors
+
+#### SandboxStageTiming(SandboxStage, long)
+
+A stage the launcher reached, with its CLOCK_MONOTONIC timestamp.
+
+```csharp
+public SandboxStageTiming(SandboxStage Stage, long MonotonicNanoseconds)
+```
+
+### Properties
+
+#### MonotonicNanoseconds
+
+The <code>CLOCK_MONOTONIC</code> timestamp in nanoseconds.
+
+```csharp
+public long MonotonicNanoseconds { get; init; }
+```
+
+#### Stage
+
+The launcher stage that was reached.
+
+```csharp
+public SandboxStage Stage { get; init; }
+```
+
+### Methods
+
+#### Deconstruct(out SandboxStage, out long)
+
+```csharp
+public void Deconstruct(out SandboxStage Stage, out long MonotonicNanoseconds)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(SandboxStageTiming)
+
+```csharp
+public bool Equals(SandboxStageTiming other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SandboxStageTiming, SandboxStageTiming)
+
+```csharp
+public static bool operator ==(SandboxStageTiming left, SandboxStageTiming right)
+```
+
+#### operator !=(SandboxStageTiming, SandboxStageTiming)
+
+```csharp
+public static bool operator !=(SandboxStageTiming left, SandboxStageTiming right)
+```
+
+## Struct SeccompAction
+
+A seccomp verdict.
+
+```csharp
+public readonly struct SeccompAction : IEquatable<SeccompAction>
+```
+
+### Properties
+
+#### Allow
+
+Allows the syscall to continue (<code>SCMP_ACT_ALLOW</code>).
+
+```csharp
+public static SeccompAction Allow { get; }
+```
+
+#### ErrorNumber
+
+The errno returned by <xref href="Mauve.Sandbox.SeccompActionKind.Errno" data-throw-if-not-resolved="false"></xref>; zero otherwise.
+
+```csharp
+public uint ErrorNumber { get; }
+```
+
+#### KillProcess
+
+Kills the whole process on a matching syscall (<code>SCMP_ACT_KILL_PROCESS</code>).
+
+```csharp
+public static SeccompAction KillProcess { get; }
+```
+
+#### KillThread
+
+Kills only the calling thread on a matching syscall (<code>SCMP_ACT_KILL_THREAD</code>).
+
+```csharp
+public static SeccompAction KillThread { get; }
+```
+
+#### Kind
+
+The verdict kind.
+
+```csharp
+public SeccompActionKind Kind { get; }
+```
+
+#### Log
+
+Logs the syscall and then allows it (<code>SCMP_ACT_LOG</code>).
+
+```csharp
+public static SeccompAction Log { get; }
+```
+
+#### Notify
+
+Delegates the syscall to the caller through the seccomp user-notification descriptor
+
+```csharp
+public static SeccompAction Notify { get; }
+```
+
+#### Trap
+
+Delivers <code>SIGSYS</code> to the calling thread (<code>SCMP_ACT_TRAP</code>).
+
+```csharp
+public static SeccompAction Trap { get; }
+```
+
+### Methods
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(SeccompAction)
+
+```csharp
+public bool Equals(SeccompAction other)
+```
+
+#### Errno(uint)
+
+Fails the syscall with <code class="paramref">errorNumber</code> (1–4095).
+
+```csharp
+public static SeccompAction Errno(uint errorNumber)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SeccompAction, SeccompAction)
+
+```csharp
+public static bool operator ==(SeccompAction left, SeccompAction right)
+```
+
+#### operator !=(SeccompAction, SeccompAction)
+
+```csharp
+public static bool operator !=(SeccompAction left, SeccompAction right)
+```
+
+## Enum SeccompActionKind
+
+Seccomp verdict kinds; values are wire contract.
+
+```csharp
+public enum SeccompActionKind
+```
+
+### Fields
+
+- `Allow = 6`
+Allow the syscall (<code>SCMP_ACT_ALLOW</code>).
+
+- `Errno = 3`
+Return a configured errno to the syscall caller (<code>SCMP_ACT_ERRNO</code>).
+
+- `KillProcess = 0`
+Kill the whole process (<code>SCMP_ACT_KILL_PROCESS</code>).
+
+- `KillThread = 1`
+Kill only the calling thread (<code>SCMP_ACT_KILL_THREAD</code>).
+
+- `Log = 5`
+Log the syscall and allow it (<code>SCMP_ACT_LOG</code>).
+
+- `Notify = 7`
+Send the syscall to a seccomp user-notification listener (<code>SCMP_ACT_NOTIFY</code>).
+
+- `Trap = 2`
+Deliver <code>SIGSYS</code> to the calling thread (<code>SCMP_ACT_TRAP</code>).
+
+## Struct SeccompArgumentPredicate
+
+A 64-bit comparison on one syscall argument (index 0–5).
+
+```csharp
+public readonly struct SeccompArgumentPredicate : IEquatable<SeccompArgumentPredicate>
+```
+
+### Constructors
+
+#### SeccompArgumentPredicate(int, SeccompComparison, ulong, ulong)
+
+A 64-bit comparison on one syscall argument (index 0–5).
+
+```csharp
+public SeccompArgumentPredicate(int Index, SeccompComparison Comparison, ulong Value, ulong Mask = 0)
+```
+
+### Properties
+
+#### Comparison
+
+The libseccomp comparison operation.
+
+```csharp
+public SeccompComparison Comparison { get; init; }
+```
+
+#### Index
+
+The syscall argument index, from 0 through 5.
+
+```csharp
+public int Index { get; init; }
+```
+
+#### Mask
+
+The mask used by <xref href="Mauve.Sandbox.SeccompComparison.MaskedEqual" data-throw-if-not-resolved="false"></xref>.
+
+```csharp
+public ulong Mask { get; init; }
+```
+
+#### Value
+
+The comparison value.
+
+```csharp
+public ulong Value { get; init; }
+```
+
+### Methods
+
+#### Deconstruct(out int, out SeccompComparison, out ulong, out ulong)
+
+```csharp
+public void Deconstruct(out int Index, out SeccompComparison Comparison, out ulong Value, out ulong Mask)
+```
+
+#### Equals(object)
+
+```csharp
+public override bool Equals(object obj)
+```
+
+#### Equals(SeccompArgumentPredicate)
+
+```csharp
+public bool Equals(SeccompArgumentPredicate other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SeccompArgumentPredicate, SeccompArgumentPredicate)
+
+```csharp
+public static bool operator ==(SeccompArgumentPredicate left, SeccompArgumentPredicate right)
+```
+
+#### operator !=(SeccompArgumentPredicate, SeccompArgumentPredicate)
+
+```csharp
+public static bool operator !=(SeccompArgumentPredicate left, SeccompArgumentPredicate right)
+```
+
+## Enum SeccompComparison
+
+Comparison operators for syscall argument predicates; values are wire contract.
+
+```csharp
+public enum SeccompComparison
+```
+
+### Fields
+
+- `Equal = 1`
+Argument must equal the value (<code>SCMP_CMP_EQ</code>).
+
+- `GreaterThan = 5`
+Argument must be greater than the value (<code>SCMP_CMP_GT</code>).
+
+- `GreaterThanOrEqual = 6`
+Argument must be greater than or equal to the value (<code>SCMP_CMP_GE</code>).
+
+- `LessThan = 3`
+Argument must be less than the value (<code>SCMP_CMP_LT</code>).
+
+- `LessThanOrEqual = 4`
+Argument must be less than or equal to the value (<code>SCMP_CMP_LE</code>).
+
+- `MaskedEqual = 7`
+<code>(argument &amp; mask) == value</code>.
+
+- `None = 0`
+Not a valid comparison; rejected.
+
+- `NotEqual = 2`
+Argument must not equal the value (<code>SCMP_CMP_NE</code>).
+
+## Enum SeccompExportFormat
+
+Seccomp filter export format.
+
+```csharp
+public enum SeccompExportFormat
+```
+
+### Fields
+
+- `Bpf = 1`
+Raw classic BPF program bytes.
+
+- `Pfc = 0`
+libseccomp pseudo filter code: human readable, for audit and snapshots.
+
+## Class SeccompPolicy
+
+A seccomp policy compiled by libseccomp inside the launcher for the native architecture only;
+
+```csharp
+public sealed class SeccompPolicy
+```
+
+### Constructors
+
+#### SeccompPolicy(SeccompAction, IEnumerable<SeccompRule>, bool)
+
+Creates a seccomp policy with a default action and ordered syscall rules.
+
+```csharp
+public SeccompPolicy(SeccompAction defaultAction, IEnumerable<SeccompRule> rules, bool logDenials = false)
+```
+
+### Properties
+
+#### AllowAll
+
+A policy that allows every syscall. Only useful for tests and diagnostics.
+
+```csharp
+public static SeccompPolicy AllowAll { get; }
+```
+
+#### DefaultAction
+
+The action used when no syscall rule matches.
+
+```csharp
+public SeccompAction DefaultAction { get; }
+```
+
+#### LogDenials
+
+Requests kernel audit logging of every non-allow verdict (<code>SECCOMP_FILTER_FLAG_LOG</code>).
+
+```csharp
+public bool LogDenials { get; }
+```
+
+#### Rules
+
+The syscall rules compiled by libseccomp.
+
+```csharp
+public IReadOnlyList<SeccompRule> Rules { get; }
+```
+
+#### UsesNotification
+
+True when any rule delegates to user notification.
+
+```csharp
+public bool UsesNotification { get; }
+```
+
+## Class SeccompRule
+
+A rule applying <xref href="Mauve.Sandbox.SeccompRule.Action" data-throw-if-not-resolved="false"></xref> to the syscall <xref href="Mauve.Sandbox.SeccompRule.Name" data-throw-if-not-resolved="false"></xref> when every predicate holds.
+
+```csharp
+public sealed record SeccompRule : IEquatable<SeccompRule>
+```
+
+### Constructors
+
+#### SeccompRule(string, SeccompAction, bool, params IReadOnlyList<SeccompArgumentPredicate>)
+
+Creates a seccomp rule for one syscall name.
+
+```csharp
+public SeccompRule(string name, SeccompAction action, bool optional = false, params IReadOnlyList<SeccompArgumentPredicate> arguments)
+```
+
+### Properties
+
+#### Action
+
+The action applied when all predicates match.
+
+```csharp
+public SeccompAction Action { get; }
+```
+
+#### Arguments
+
+The syscall argument predicates that must all match.
+
+```csharp
+public IReadOnlyList<SeccompArgumentPredicate> Arguments { get; }
+```
+
+#### Name
+
+The native syscall name resolved by libseccomp.
+
+```csharp
+public string Name { get; }
+```
+
+#### Optional
+
+True when an unknown syscall name is skipped for architecture portability.
+
+```csharp
+public bool Optional { get; }
+```
+
+### Methods
+
+#### <Clone>$()
+
+```csharp
+public SeccompRule <Clone>$()
+```
+
+#### Equals(object?)
+
+```csharp
+public override bool Equals(object? obj)
+```
+
+#### Equals(SeccompRule?)
+
+```csharp
+public bool Equals(SeccompRule? other)
+```
+
+#### GetHashCode()
+
+```csharp
+public override int GetHashCode()
+```
+
+#### ToString()
+
+```csharp
+public override string ToString()
+```
+
+### Operators
+
+#### operator ==(SeccompRule?, SeccompRule?)
+
+```csharp
+public static bool operator ==(SeccompRule? left, SeccompRule? right)
+```
+
+#### operator !=(SeccompRule?, SeccompRule?)
+
+```csharp
+public static bool operator !=(SeccompRule? left, SeccompRule? right)
+```

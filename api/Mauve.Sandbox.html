@@ -43,7 +43,7 @@
         document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
       </script>
 
-  <link rel="canonical" href="https://mauve.github.io/Mauve.Sandbox/0.2.0/api/Mauve.Sandbox.html">
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Sandbox/0.3.0/api/Mauve.Sandbox.html">
 </head>
 
   <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
@@ -344,6 +344,14 @@ Structs
     <dl class="jumplist">
       <dt><a class="xref" href="Mauve.Sandbox.SeccompArgumentPredicate.html">SeccompArgumentPredicate</a></dt>
       <dd><p>A 64-bit comparison on one syscall argument (index 0–5).</p>
+</dd>
+    </dl>
+    <h3 id="interfaces">
+Interfaces
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Mauve.Sandbox.ISandboxOutputSink.html">ISandboxOutputSink</a></dt>
+      <dd><p>Receives sandbox output before the capture buffer is reused.</p>
 </dd>
     </dl>
     <h3 id="enums">

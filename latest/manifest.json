@@ -33,6 +33,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Mauve.Sandbox.ISandboxOutputSink.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Mauve.Sandbox.ISandboxOutputSink.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Mauve.Sandbox.ISandboxOutputSink",
+      "Summary": "<p sourcefile=\"api/Mauve.Sandbox.ISandboxOutputSink.yml\" sourcestartlinenumber=\"1\">Receives sandbox output before the capture buffer is reused.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Mauve.Sandbox.LandlockFileSystemAccess.yml",
       "output": {
         ".html": {

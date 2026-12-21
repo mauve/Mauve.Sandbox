@@ -7,6 +7,42 @@ references:
   commentId: N:Mauve.Sandbox
   fullName: Mauve.Sandbox
   nameWithType: Mauve.Sandbox
+- uid: Mauve.Sandbox.ISandboxOutputSink
+  name: ISandboxOutputSink
+  href: api/Mauve.Sandbox.ISandboxOutputSink.html
+  commentId: T:Mauve.Sandbox.ISandboxOutputSink
+  fullName: Mauve.Sandbox.ISandboxOutputSink
+  nameWithType: ISandboxOutputSink
+- uid: Mauve.Sandbox.ISandboxOutputSink.CompleteAsync(System.Int32,System.Threading.CancellationToken)
+  name: CompleteAsync(int, CancellationToken)
+  href: api/Mauve.Sandbox.ISandboxOutputSink.html#Mauve_Sandbox_ISandboxOutputSink_CompleteAsync_System_Int32_System_Threading_CancellationToken_
+  commentId: M:Mauve.Sandbox.ISandboxOutputSink.CompleteAsync(System.Int32,System.Threading.CancellationToken)
+  name.vb: CompleteAsync(Integer, CancellationToken)
+  fullName: Mauve.Sandbox.ISandboxOutputSink.CompleteAsync(int, System.Threading.CancellationToken)
+  fullName.vb: Mauve.Sandbox.ISandboxOutputSink.CompleteAsync(Integer, System.Threading.CancellationToken)
+  nameWithType: ISandboxOutputSink.CompleteAsync(int, CancellationToken)
+  nameWithType.vb: ISandboxOutputSink.CompleteAsync(Integer, CancellationToken)
+- uid: Mauve.Sandbox.ISandboxOutputSink.CompleteAsync*
+  name: CompleteAsync
+  href: api/Mauve.Sandbox.ISandboxOutputSink.html#Mauve_Sandbox_ISandboxOutputSink_CompleteAsync_
+  commentId: Overload:Mauve.Sandbox.ISandboxOutputSink.CompleteAsync
+  fullName: Mauve.Sandbox.ISandboxOutputSink.CompleteAsync
+  nameWithType: ISandboxOutputSink.CompleteAsync
+- uid: Mauve.Sandbox.ISandboxOutputSink.WriteAsync(System.Int32,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)
+  name: WriteAsync(int, ReadOnlyMemory<byte>, CancellationToken)
+  href: api/Mauve.Sandbox.ISandboxOutputSink.html#Mauve_Sandbox_ISandboxOutputSink_WriteAsync_System_Int32_System_ReadOnlyMemory_System_Byte__System_Threading_CancellationToken_
+  commentId: M:Mauve.Sandbox.ISandboxOutputSink.WriteAsync(System.Int32,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)
+  name.vb: WriteAsync(Integer, ReadOnlyMemory(Of Byte), CancellationToken)
+  fullName: Mauve.Sandbox.ISandboxOutputSink.WriteAsync(int, System.ReadOnlyMemory<byte>, System.Threading.CancellationToken)
+  fullName.vb: Mauve.Sandbox.ISandboxOutputSink.WriteAsync(Integer, System.ReadOnlyMemory(Of Byte), System.Threading.CancellationToken)
+  nameWithType: ISandboxOutputSink.WriteAsync(int, ReadOnlyMemory<byte>, CancellationToken)
+  nameWithType.vb: ISandboxOutputSink.WriteAsync(Integer, ReadOnlyMemory(Of Byte), CancellationToken)
+- uid: Mauve.Sandbox.ISandboxOutputSink.WriteAsync*
+  name: WriteAsync
+  href: api/Mauve.Sandbox.ISandboxOutputSink.html#Mauve_Sandbox_ISandboxOutputSink_WriteAsync_
+  commentId: Overload:Mauve.Sandbox.ISandboxOutputSink.WriteAsync
+  fullName: Mauve.Sandbox.ISandboxOutputSink.WriteAsync
+  nameWithType: ISandboxOutputSink.WriteAsync
 - uid: Mauve.Sandbox.LandlockFileSystemAccess
   name: LandlockFileSystemAccess
   href: api/Mauve.Sandbox.LandlockFileSystemAccess.html
@@ -5170,6 +5206,21 @@ references:
   commentId: Overload:Mauve.Sandbox.SandboxOutputCapture.CapturePipesAsync
   fullName: Mauve.Sandbox.SandboxOutputCapture.CapturePipesAsync
   nameWithType: SandboxOutputCapture.CapturePipesAsync
+- uid: Mauve.Sandbox.SandboxOutputCapture.StreamPipesAsync(System.Collections.Generic.IReadOnlyDictionary{System.Int32,Microsoft.Win32.SafeHandles.SafeFileHandle},Mauve.Sandbox.ISandboxOutputSink,System.Threading.CancellationToken)
+  name: StreamPipesAsync(IReadOnlyDictionary<int, SafeFileHandle>, ISandboxOutputSink, CancellationToken)
+  href: api/Mauve.Sandbox.SandboxOutputCapture.html#Mauve_Sandbox_SandboxOutputCapture_StreamPipesAsync_System_Collections_Generic_IReadOnlyDictionary_System_Int32_Microsoft_Win32_SafeHandles_SafeFileHandle__Mauve_Sandbox_ISandboxOutputSink_System_Threading_CancellationToken_
+  commentId: M:Mauve.Sandbox.SandboxOutputCapture.StreamPipesAsync(System.Collections.Generic.IReadOnlyDictionary{System.Int32,Microsoft.Win32.SafeHandles.SafeFileHandle},Mauve.Sandbox.ISandboxOutputSink,System.Threading.CancellationToken)
+  name.vb: StreamPipesAsync(IReadOnlyDictionary(Of Integer, SafeFileHandle), ISandboxOutputSink, CancellationToken)
+  fullName: Mauve.Sandbox.SandboxOutputCapture.StreamPipesAsync(System.Collections.Generic.IReadOnlyDictionary<int, Microsoft.Win32.SafeHandles.SafeFileHandle>, Mauve.Sandbox.ISandboxOutputSink, System.Threading.CancellationToken)
+  fullName.vb: Mauve.Sandbox.SandboxOutputCapture.StreamPipesAsync(System.Collections.Generic.IReadOnlyDictionary(Of Integer, Microsoft.Win32.SafeHandles.SafeFileHandle), Mauve.Sandbox.ISandboxOutputSink, System.Threading.CancellationToken)
+  nameWithType: SandboxOutputCapture.StreamPipesAsync(IReadOnlyDictionary<int, SafeFileHandle>, ISandboxOutputSink, CancellationToken)
+  nameWithType.vb: SandboxOutputCapture.StreamPipesAsync(IReadOnlyDictionary(Of Integer, SafeFileHandle), ISandboxOutputSink, CancellationToken)
+- uid: Mauve.Sandbox.SandboxOutputCapture.StreamPipesAsync*
+  name: StreamPipesAsync
+  href: api/Mauve.Sandbox.SandboxOutputCapture.html#Mauve_Sandbox_SandboxOutputCapture_StreamPipesAsync_
+  commentId: Overload:Mauve.Sandbox.SandboxOutputCapture.StreamPipesAsync
+  fullName: Mauve.Sandbox.SandboxOutputCapture.StreamPipesAsync
+  nameWithType: SandboxOutputCapture.StreamPipesAsync
 - uid: Mauve.Sandbox.SandboxPipeDirection
   name: SandboxPipeDirection
   href: api/Mauve.Sandbox.SandboxPipeDirection.html

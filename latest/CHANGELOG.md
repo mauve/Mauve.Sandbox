@@ -6,6 +6,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Added
+
+- Stream explicitly selected sandbox output pipes by child descriptor number
+  with bounded buffering and per-descriptor completion.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

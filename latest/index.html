@@ -43,7 +43,7 @@
         document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
       </script>
 
-  <link rel="canonical" href="https://mauve.github.io/Mauve.Sandbox/0.2.0/index.html">
+  <link rel="canonical" href="https://mauve.github.io/Mauve.Sandbox/0.3.0/index.html">
 </head>
 
   <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
@@ -91,7 +91,7 @@ Landlock, cgroups v2 and eBPF. It needs no container engine.</p>
 <li>Feature overview: <a href="FEATURES.html">FEATURES.md</a></li>
 <li>Changelog: <a href="CHANGELOG.html">CHANGELOG.md</a></li>
 <li>Diagnostic codes: <a href="docs/ERROR_CODES.html">docs/ERROR_CODES.md</a></li>
-<li>Requirements: <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/Requirements/FEAT-20-Mauve-Sandbox.md">FEAT-20</a></li>
+<li>Requirements: <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/Requirements/FEAT-20-Mauve-Sandbox.md">FEAT-20</a></li>
 </ul>
 <h2 id="install">Install</h2>
 <pre><code class="lang-sh">dotnet add package Mauve.Sandbox
@@ -115,7 +115,7 @@ var spec = SandboxBuilder.Create(&quot;/bin/sh&quot;, &quot;/bin/sh&quot;, &quot
 await using var sandbox = await launcher.StartAsync(spec);
 var status = await sandbox.WaitForExitAsync();
 </code></pre>
-<p>The <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/src/Mauve.Sandbox/README.md">package README</a> covers seccomp, Landlock,
+<p>The <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/src/Mauve.Sandbox/README.md">package README</a> covers seccomp, Landlock,
 managed cgroups, descriptors, file operations, launcher pinning and rootless
 identity maps in depth.</p>
 <h2 id="build-and-test">Build and test</h2>
@@ -125,12 +125,12 @@ dotnet build Mauve.Sandbox.slnx -c Release
 dotnet test Mauve.Sandbox.slnx -c Release --no-build
 </code></pre>
 <p>Rootless, privileged and QEMU lanes are environment-gated and reported as
-skipped when unavailable; see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/validation-targets.md">docs/validation-targets.md</a>
-and <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/validation-gaps.md">docs/validation-gaps.md</a>. Contributions: see
-<a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/CONTRIBUTING.md">CONTRIBUTING.md</a>. Releases: see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/RELEASING.md">docs/RELEASING.md</a>.</p>
+skipped when unavailable; see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/validation-targets.md">docs/validation-targets.md</a>
+and <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/validation-gaps.md">docs/validation-gaps.md</a>. Contributions: see
+<a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/CONTRIBUTING.md">CONTRIBUTING.md</a>. Releases: see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/RELEASING.md">docs/RELEASING.md</a>.</p>
 <h2 id="license">License</h2>
-<p>MIT, see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/LICENSE">LICENSE</a>. The launcher statically links libseccomp
-(LGPL-2.1); see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.2.0/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md">ADR-0018</a>.</p>
+<p>MIT, see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/LICENSE">LICENSE</a>. The launcher statically links libseccomp
+(LGPL-2.1); see <a href="https://github.com/mauve/Mauve.Sandbox/blob/v0.3.0/docs/Architecture/ADR-0018-reusable-sandbox-and-libseccomp.md">ADR-0018</a>.</p>
 
 </article>
 
