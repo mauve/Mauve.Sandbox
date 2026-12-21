@@ -252,6 +252,60 @@ completes. Cancellation is checked at least once per poll interval.</p>
 
 
 
+  <a id="Mauve_Sandbox_SandboxOutputCapture_StreamPipesAsync_" data-uid="Mauve.Sandbox.SandboxOutputCapture.StreamPipesAsync*" data-overload></a>
+
+  <h3 id="Mauve_Sandbox_SandboxOutputCapture_StreamPipesAsync_System_Collections_Generic_IReadOnlyDictionary_System_Int32_Microsoft_Win32_SafeHandles_SafeFileHandle__Mauve_Sandbox_ISandboxOutputSink_System_Threading_CancellationToken_" data-uid="Mauve.Sandbox.SandboxOutputCapture.StreamPipesAsync(System.Collections.Generic.IReadOnlyDictionary{System.Int32,Microsoft.Win32.SafeHandles.SafeFileHandle},Mauve.Sandbox.ISandboxOutputSink,System.Threading.CancellationToken)">
+    <span dir="auto">StreamPipesAsync(IReadOnlyDictionary&lt;int, SafeFileHandle&gt;, ISandboxOutputSink, CancellationToken)</span>
+  
+  </h3>
+
+  <div class="markdown level1 summary"><p>Streams selected Linux pipe read handles to a sink with bounded buffering.
+The sink supplies backpressure and must honor cancellation.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Task StreamPipesAsync(IReadOnlyDictionary&lt;int, SafeFileHandle&gt; pipes, ISandboxOutputSink sink, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>pipes</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlydictionary-2">IReadOnlyDictionary</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/microsoft.win32.safehandles.safefilehandle">SafeFileHandle</a>&gt;</dt>
+    <dd></dd>
+    <dt><code>sink</code> <a class="xref" href="Mauve.Sandbox.ISandboxOutputSink.html">ISandboxOutputSink</a></dt>
+    <dd></dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd></dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task">Task</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Mauve_Sandbox_SandboxOutputCapture_StreamPipesAsync_System_Collections_Generic_IReadOnlyDictionary_System_Int32_Microsoft_Win32_SafeHandles_SafeFileHandle__Mauve_Sandbox_ISandboxOutputSink_System_Threading_CancellationToken__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Keys are child descriptor numbers and values are the corresponding
+<a class="xref" href="Mauve.Sandbox.SandboxProcess.html#Mauve_Sandbox_SandboxProcess_TakePipe_System_Int32_">TakePipe(int)</a> read handles. Select only pipes
+configured with <a class="xref" href="Mauve.Sandbox.SandboxPipeDirection.html#Mauve_Sandbox_SandboxPipeDirection_FromSandbox">FromSandbox</a>. Select
+one to 64 distinct handles with descriptor numbers from 0 to 1023.
+Failed argument validation leaves ownership with the caller. After
+argument validation this method owns all handles and closes them on
+completion, failure or cancellation. Output order is preserved within
+each descriptor; no order is promised between descriptors. Callers must
+not use or close the transferred handles, or read their pipes through
+other handles, until streaming completes.</p>
+</div>
+
+
+
+
 
 </article>
 
